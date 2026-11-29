@@ -12,7 +12,9 @@ parser.add_argument(
 args = parser.parse_args()
 
 user_deps = [dist.metadata["Name"] for dist in importlib.metadata.distributions()]
-deps_all = list(paddlex.utils.deps.BASE_DEP_SPECS.keys())
+# paddlex ships no type stubs and does not expose `utils` on its top-level
+# package, so its attribute access is not type-checkable.
+deps_all = list(paddlex.utils.deps.BASE_DEP_SPECS.keys())  # pyright: ignore[reportAttributeAccessIssue]
 deps_need = [dep for dep in user_deps if dep in deps_all]
 
 cmd = [

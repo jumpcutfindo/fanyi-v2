@@ -26,8 +26,10 @@
     "format": "pnpm --filter fanyi format && pnpm --filter python-ocr format",
     "format:check": "pnpm --filter fanyi format:check && pnpm --filter python-ocr format:check",
     "compile": "pnpm --filter fanyi compile",
+    "typecheck:node": "pnpm --filter fanyi typecheck:node",
+    "typecheck:py": "pnpm --filter python-ocr typecheck:py",
     "test": "concurrently --kill-others-on-fail \"pnpm --filter fanyi test:ci\" \"pnpm --filter python-ocr test\"",
-    "check": "pnpm run lint && pnpm run format:check && pnpm run build:app && pnpm run test",
+    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck:node && pnpm run typecheck:py && pnpm run build:app && pnpm run test",
     "fix": "pnpm --filter fanyi fix && pnpm --filter python-ocr fix"
   },
   "devDependencies": {

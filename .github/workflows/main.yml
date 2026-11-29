@@ -48,6 +48,12 @@ jobs:
       - name: Format check
         run: pnpm --filter fanyi format:check
 
+      - name: Type check node config
+        run: pnpm --filter fanyi typecheck:node
+
+      - name: Type check python
+        run: pnpm --filter python-ocr typecheck:py
+
       - name: Build app
         run: pnpm --filter fanyi build:app
 

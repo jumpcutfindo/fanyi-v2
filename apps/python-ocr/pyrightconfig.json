@@ -1,0 +1,8 @@
+{
+  "include": ["app", "main.py", "scripts", "tests"],
+  "exclude": [".venv", "build", "dist", "**/__pycache__", "**/node_modules"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "basic"
+}

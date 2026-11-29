@@ -40,8 +40,8 @@ Run from the repository root unless noted. `pnpm check` is the one command
 that validates a change; `pnpm fix` is the only one that rewrites files.
 
 - `pnpm check` — run the full gate in CI order: `lint`, `format:check`,
-  `build:app`, `test`. It never modifies files and must leave a clean tree;
-  run it before reporting work done.
+  `typecheck:node`, `typecheck:py`, `build:app`, `test`. It never modifies
+  files and must leave a clean tree; run it before reporting work done.
 - `pnpm fix` — apply mechanical fixes (ESLint autofix + Prettier for `fanyi`,
   `ruff --fix` + `ruff format` for `python-ocr`). Re-run `pnpm check` after.
 - `pnpm install` — install all workspaces.
@@ -58,6 +58,9 @@ that validates a change; `pnpm fix` is the only one that rewrites files.
 - `pnpm format:check` — Prettier check (`fanyi`) and `ruff format --check`
   (`python-ocr`).
 - `pnpm compile` — TypeScript typecheck (`tsc`) for `fanyi`.
+- `pnpm typecheck:node` — type-check the node-side config files in
+  `tsconfig.node.json` (`tsc -p tsconfig.node.json --noEmit`).
+- `pnpm typecheck:py` — run pyright (basic mode) over `apps/python-ocr`.
 - `pnpm test` — Vitest (`fanyi`) and pytest (`python-ocr`) together.
 - `pnpm --filter fanyi test` — Vitest in watch mode; `test:ci` for one run.
 - `uv sync` in `apps/python-ocr` — install/refresh Python dependencies.
@@ -65,10 +68,13 @@ that validates a change; `pnpm fix` is the only one that rewrites files.
 CI (`.github/workflows/main.yml`) runs two jobs. `app` takes its Node version
 from `.nvmrc`, installs pnpm from `packageManager` (12.23.0), installs `uv`
 (required because `pnpm install` triggers `python-ocr`'s `uv sync --frozen`
-lifecycle), then `lint`, `format:check`, `build:app`, `test:ci`. `python` takes
-its version from `apps/python-ocr/.python-version` (3.11), runs
-`uv sync --frozen`, then `ruff check`, `ruff format --check`, and `pytest`. CI
-installs Node deps with `--frozen-lockfile`, so commit lockfile changes.
+lifecycle), then `lint`, `format:check`, `typecheck:node`, `typecheck:py`,
+`build:app`, `test:ci`. Both type checks run in `app` because they need node
+deps, and pyright additionally needs the uv venv that `pnpm install` creates;
+the `python` job has no node deps. `python` takes its version from
+`apps/python-ocr/.python-version` (3.11), runs `uv sync --frozen`, then
+`ruff check`, `ruff format --check`, and `pytest`. CI installs Node deps with
+`--frozen-lockfile`, so commit lockfile changes.
 
 ## Conventions — TypeScript / React
 

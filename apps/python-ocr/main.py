@@ -21,6 +21,11 @@ def main():
   # On start, immediately try to fix leaked temp folders
   handle_pyinstaller_folders()
 
+  if public_path is None or user_data_path is None:
+    raise RuntimeError(
+      "PUBLIC_PATH and USER_DATA_PATH environment variables are required"
+    )
+
   logger.info("Setting up processor...")
   processor = Processor(public_path, user_data_path)
 

@@ -8,6 +8,7 @@
     "build": "tsc && vite build && electron-builder",
     "build:app": "tsc && vite build",
     "compile": "tsc",
+    "typecheck:node": "tsc -p tsconfig.node.json --noEmit",
     "test": "vitest",
     "test:ci": "vitest --run",
     "test:ui": "vitest --ui",
