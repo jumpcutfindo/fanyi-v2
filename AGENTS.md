@@ -22,8 +22,13 @@ the Python process replies through `write_and_send` in `app/ipc.py`.
 
 ## Toolchain
 
-- Node 24.22.3 (pinned in `.nvmrc`), pnpm 10.33.0 (`packageManager`); prefer
+- Node 24.22.3 (pinned in `.nvmrc`), pnpm 12.23.0 (`packageManager`); prefer
   the repo's pinned pnpm locally.
+- pnpm 11+ blocks unreviewed dependency install scripts and fails the install,
+  so `pnpm-workspace.yaml` lists them under `allowBuilds`. It also sets
+  `pmOnFail: ignore` to keep `pnpm-lock.yaml` a single document: a second
+  document would hide every dependency from GitHub's dependency graph. Do not
+  remove either setting without reading the comments there.
 - Python 3.11 (pinned in `apps/python-ocr/.python-version`) with `uv` (see
   `apps/python-ocr/pyproject.toml`).
 - CI (`.github/workflows/main.yml`) reads both version files: `.nvmrc` for the
@@ -58,7 +63,7 @@ that validates a change; `pnpm fix` is the only one that rewrites files.
 - `uv sync` in `apps/python-ocr` — install/refresh Python dependencies.
 
 CI (`.github/workflows/main.yml`) runs two jobs. `app` takes its Node version
-from `.nvmrc`, installs pnpm from `packageManager` (10.33.0), installs `uv`
+from `.nvmrc`, installs pnpm from `packageManager` (12.23.0), installs `uv`
 (required because `pnpm install` triggers `python-ocr`'s `uv sync --frozen`
 lifecycle), then `lint`, `format:check`, `build:app`, `test:ci`. `python` takes
 its version from `apps/python-ocr/.python-version` (3.11), runs

@@ -1,2 +1,20 @@
 packages:
   - "apps/*"
+
+# Approve the install scripts of these dependencies so pnpm runs them.
+# pnpm 11+ blocks unreviewed build scripts by default (strictDepBuilds:
+# true), so each native/tool package with a postinstall must be listed here.
+allowBuilds:
+  # native binding for Tailwind CSS 4; without it the build fails
+  "@tailwindcss/oxide": true
+  # downloads the Electron runtime binary (postinstall)
+  electron: true
+  # installs the platform-specific esbuild binary
+  esbuild: true
+  # native resolver binding for eslint-import-resolver-typescript
+  unrs-resolver: true
+
+# Never record pnpm's own version as a second lockfile document. GitHub's
+# dependency graph and Dependabot parse only the first document, so the
+# packageManagerDependencies document would make them see zero dependencies.
+pmOnFail: ignore

@@ -37,7 +37,7 @@ This application uses a monorepo system with pnpm's monorepo support.
 Prerequisites:
 
 - Node.js 24.22.3 (see `.nvmrc`).
-- pnpm 10.33.0 (see `packageManager` in `package.json`).
+- pnpm 12.23.0 (see `packageManager` in `package.json`).
 - Python 3.11 (see `apps/python-ocr/.python-version`); `uv` manages the Python version for the OCR subprocess.
 
 To set up the project,
