@@ -47,8 +47,8 @@ interface RunOcrCommandPayload {
   image_path: string;
 }
 
-interface ShutdownCommandPayload {
-  action: 'shutdown';
+interface ExitCommandPayload {
+  action: 'exit';
 }
 
 interface EntryChangeCommandPayload {
@@ -59,5 +59,5 @@ interface EntryChangeCommandPayload {
 
 export type OcrCommandPayload =
   | EntryChangeCommandPayload
-  | RunOcrCommandPayload
-  | ShutdownCommandPayload;
+  | ExitCommandPayload
+  | RunOcrCommandPayload;

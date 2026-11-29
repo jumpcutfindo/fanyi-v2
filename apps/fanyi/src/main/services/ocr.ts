@@ -1,6 +1,6 @@
-import { spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import fs from 'fs';
-import { ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import Stream from 'node:stream';
 import { app } from 'electron';
@@ -28,6 +28,8 @@ let logStream: Stream.Readable,
   incomingDataStream: Stream.Readable;
 
 let ocrStatus: OcrStatus = 'startup';
+
+const OCR_SHUTDOWN_TIMEOUT_MS = 3000;
 
 function getPythonExecutablePath(): string {
   // In development, the executable is in the pyinstaller dist folder
@@ -136,6 +138,8 @@ function initPythonOcr() {
       PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: '1',
     },
     windowsHide: true, // Hide console window on launch on Windows
+    // On POSIX, run in its own process group so the whole tree can be killed.
+    detached: process.platform !== 'win32',
   });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -155,19 +159,98 @@ function initPythonOcr() {
   ] as unknown as fs.WriteStream;
 }
 
-function cleanUpPythonOcr() {
-  if (pythonOcr) {
-    ocrStatus = 'shutdown';
-    logger.info('Stopping python OCR service...');
+function isProcessRunning(proc: ChildProcess): boolean {
+  return proc.exitCode === null && proc.signalCode === null;
+}
 
-    // Close streams
-    logStream?.destroy();
-    incomingDataStream?.destroy();
-    outgoingDataStream?.destroy();
+/**
+ * Resolves true if the process exits within the timeout, false otherwise.
+ */
+function waitForExit(proc: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (!isProcessRunning(proc)) {
+    return Promise.resolve(true);
+  }
 
-    sendCommand({ action: 'shutdown' });
+  return new Promise((resolve) => {
+    const onExit = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
 
-    pythonOcr.kill();
+    const timer = setTimeout(() => {
+      proc.removeListener('exit', onExit);
+      resolve(false);
+    }, timeoutMs);
+
+    proc.once('exit', onExit);
+  });
+}
+
+/**
+ * Kills the OCR process and every child it spawned.
+ */
+function killProcessTree(proc: ChildProcess): Promise<void> {
+  const pid = proc.pid;
+
+  if (!pid || !isProcessRunning(proc)) {
+    return Promise.resolve();
+  }
+
+  if (process.platform === 'win32') {
+    return new Promise((resolve) => {
+      execFile('taskkill', ['/pid', String(pid), '/T', '/F'], (error) => {
+        if (error) {
+          logger.warn(`Failed to kill OCR process tree: ${error.message}`);
+        }
+        resolve();
+      });
+    });
+  }
+
+  try {
+    // Negative pid targets the process group created by `detached: true`.
+    process.kill(-pid, 'SIGKILL');
+  } catch (error) {
+    logger.warn(`Failed to kill OCR process group: ${error}`);
+  }
+
+  return Promise.resolve();
+}
+
+async function cleanUpPythonOcr(): Promise<void> {
+  const proc = pythonOcr;
+
+  if (!proc) {
+    return;
+  }
+
+  // Clear the reference immediately so concurrent/re-entrant cleanups are no-ops.
+  pythonOcr = null;
+  ocrStatus = 'shutdown';
+  logger.info('Stopping python OCR service...');
+
+  // Ask Python to exit before closing the outgoing stream, otherwise the
+  // command never reaches the process.
+  if (isProcessRunning(proc)) {
+    try {
+      sendCommand({ action: 'exit' });
+    } catch (error) {
+      logger.warn(`Failed to send exit command to OCR process: ${error}`);
+    }
+  }
+
+  // End the outgoing stream after the write so pending data is flushed.
+  outgoingDataStream?.end();
+  logStream?.destroy();
+  incomingDataStream?.destroy();
+
+  const exitedGracefully = await waitForExit(proc, OCR_SHUTDOWN_TIMEOUT_MS);
+
+  if (!exitedGracefully) {
+    logger.info(
+      'Python OCR service did not exit gracefully, killing process tree'
+    );
+    await killProcessTree(proc);
   }
 }
 
