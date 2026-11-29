@@ -232,7 +232,11 @@ importers:
         specifier: ^4.0.18
         version: 4.0.18(@types/node@24.3.0)(@vitest/ui@4.0.18)(jiti@2.5.1)(jsdom@27.4.0)(lightningcss@1.30.1)
 
-  apps/python-ocr: {}
+  apps/python-ocr:
+    devDependencies:
+      pyright:
+        specifier: 1.1.414
+        version: 1.1.414
 
 packages:
 
@@ -3915,6 +3919,11 @@ packages:
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
+
+  pyright@1.1.414:
+    resolution: {integrity: sha512-FPZZb51jepDX4eP7TEYDeNFtmE3WgwkkEcJpvH3/QmUSsj0EAy3LXu+xB4T/FWDejtsXlCfFr/rbWFjwuwuXww==}
+    engines: {node: '>=14.0.0'}
+    hasBin: true
 
   qs@6.14.0:
     resolution: {integrity: sha512-YWWTjgABSKcvs/nWBi9PycY/JiPJqOD4JA6o9Sej2AtvSGarXxKC3OQSk4pAarbdQlKAh5D4FCQkJNkW+GAn3w==}
@@ -8916,6 +8925,10 @@ snapshots:
   punycode@1.4.1: {}
 
   punycode@2.3.1: {}
+
+  pyright@1.1.414:
+    optionalDependencies:
+      fsevents: 2.3.3
 
   qs@6.14.0:
     dependencies:

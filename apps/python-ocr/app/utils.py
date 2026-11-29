@@ -13,14 +13,15 @@ def handle_pyinstaller_folders():
   try:
     logger.info("Handling PyInstaller temporary folders...")
 
-    if not sys._MEIPASS:
+    # _MEIPASS is injected by PyInstaller at runtime and does not exist on the
+    # sys module in a normal interpreter, so read it defensively.
+    base_path = getattr(sys, "_MEIPASS", None)
+
+    if not base_path:
       logger.warn(
         "MEIPASS is not set, skipping temp folder cleanup (probably not in pyinstaller context?)"
       )
       return
-
-    # pylint: disable=protected-access,no-member
-    base_path = sys._MEIPASS
 
     # Create a file "fanyi" in this folder
     # This acts as an indicator that this folder belongs to fanyi
