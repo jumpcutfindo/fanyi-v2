@@ -181,6 +181,17 @@ function getPythonExecutablePath(): string {
   return path.join(process.resourcesPath, executableName);
 }
 
+function getPythonPublicPath(): string {
+  // In development, the dictionary is read from the project public directory.
+  if (process.env.NODE_ENV === 'development') {
+    return process.env.VITE_PUBLIC;
+  }
+
+  // In a packaged app, electron-builder copies the dictionary to the
+  // resources directory, outside app.asar, where Python can read it.
+  return process.resourcesPath;
+}
+
 /**
  * Handles incoming data from the Python OCR process.
  */
@@ -271,7 +282,10 @@ function initPythonOcr() {
     stdio: ['inherit', 'inherit', 'inherit', 'pipe', 'pipe', 'pipe'],
     env: {
       ...process.env,
-      PUBLIC_PATH: process.env.VITE_PUBLIC,
+      OCR_PUBLIC_PATH: getPythonPublicPath(),
+      // Backwards compatibility for OCR executables built before the
+      // OCR_PUBLIC_PATH rename. Both point outside app.asar in packaged builds.
+      PUBLIC_PATH: getPythonPublicPath(),
       USER_DATA_PATH: app.getPath('userData'),
       PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: '1',
     },

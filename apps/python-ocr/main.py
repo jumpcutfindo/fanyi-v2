@@ -13,7 +13,9 @@ in_stream = (
   or os.fdopen(AppFD.DATA_IN, "r", encoding="utf-8", closefd=False)
 )
 
-public_path = os.environ.get("PUBLIC_PATH")
+# Prefer OCR_PUBLIC_PATH, which is outside app.asar in packaged builds, and keep
+# PUBLIC_PATH as a fallback for older callers and standalone development.
+public_path = os.environ.get("OCR_PUBLIC_PATH") or os.environ.get("PUBLIC_PATH")
 user_data_path = os.environ.get("USER_DATA_PATH")
 
 
@@ -23,7 +25,7 @@ def main():
 
   if public_path is None or user_data_path is None:
     raise RuntimeError(
-      "PUBLIC_PATH and USER_DATA_PATH environment variables are required"
+      "OCR_PUBLIC_PATH (or PUBLIC_PATH) and USER_DATA_PATH environment variables are required"
     )
 
   logger.info("Setting up processor...")
