@@ -64,51 +64,83 @@ async function createWindow() {
   }
 }
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-    win = null;
-  }
-});
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
-app.on('activate', () => {
-  // On OS X it's common to re-create a window in the app when the
-  // dock icon is clicked and there are no other windows open.
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
-  }
-});
-
-app.on('before-quit', () => {
-  // Clean up underlying processes
-  cleanUpPythonOcr();
-});
-
-app.whenReady().then(() => {
-  registerIpcHandlers();
-
-  // Register keybinds on app startup
-  registerDefaultKeybinds();
-  registerPresetKeybinds();
-
-  // Setup underlying processes
-  initPythonOcr();
-  initDefaultDictionary();
-  initLocalDictionaries();
-
-  // Register change listener for dark mode
-  addPreferenceChangeListener((preferences) => {
-    if (!win || !preferences) {
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  // Focus the existing window when a second instance is launched.
+  app.on('second-instance', () => {
+    if (!win) {
       return;
     }
 
+    if (win.isMinimized()) {
+      win.restore();
+    }
+
+    win.show();
+    win.focus();
+  });
+
+  // Quit when all windows are closed, except on macOS. There, it's common
+  // for applications and their menu bar to stay active until the user quits
+  // explicitly with Cmd + Q.
+  app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
-      win.setTitleBarOverlay(getTitlebarStyle(preferences.isDarkMode));
+      app.quit();
+      win = null;
     }
   });
 
-  createWindow();
-});
+  app.on('activate', () => {
+    // On OS X it's common to re-create a window in the app when the
+    // dock icon is clicked and there are no other windows open.
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+
+  let isCleaningUp = false;
+
+  app.on('before-quit', (event) => {
+    if (isCleaningUp) {
+      return;
+    }
+
+    // Defer quitting until the OCR process has been cleaned up. The second
+    // quit attempt (after cleanup) goes through immediately.
+    event.preventDefault();
+    isCleaningUp = true;
+
+    cleanUpPythonOcr().finally(() => {
+      app.quit();
+    });
+  });
+
+  app.whenReady().then(() => {
+    registerIpcHandlers();
+
+    // Register keybinds on app startup
+    registerDefaultKeybinds();
+    registerPresetKeybinds();
+
+    // Setup underlying processes
+    initPythonOcr();
+    initDefaultDictionary();
+    initLocalDictionaries();
+
+    // Register change listener for dark mode
+    addPreferenceChangeListener((preferences) => {
+      if (!win || !preferences) {
+        return;
+      }
+
+      if (process.platform !== 'darwin') {
+        win.setTitleBarOverlay(getTitlebarStyle(preferences.isDarkMode));
+      }
+    });
+
+    createWindow();
+  });
+}
