@@ -8,7 +8,7 @@ current_env = os.environ.copy()
 current_env.update(
   {
     "ENV": "development",
-    "PUBLIC_PATH": "../fanyi/public",
+    "OCR_PUBLIC_PATH": "../fanyi/public",
     "USER_DATA_PATH": "../fanyi/data",
   }
 )

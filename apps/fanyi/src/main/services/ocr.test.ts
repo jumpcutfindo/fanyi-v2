@@ -198,6 +198,53 @@ describe('ocr service', () => {
     expect(mockExecFile).not.toHaveBeenCalled();
   });
 
+  describe('Python public path', () => {
+    it('passes VITE_PUBLIC as OCR_PUBLIC_PATH in development', async () => {
+      const { initPythonOcr } = await import('./ocr');
+
+      initPythonOcr();
+
+      expect(mockSpawn).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          env: expect.objectContaining({
+            OCR_PUBLIC_PATH: '/mock/public',
+          }),
+        })
+      );
+    });
+
+    it('passes resourcesPath as OCR_PUBLIC_PATH in a packaged app', async () => {
+      const originalResourcesPath = process.resourcesPath;
+
+      Object.defineProperty(process, 'resourcesPath', {
+        value: '/mock/resources',
+        configurable: true,
+      });
+      process.env.NODE_ENV = 'production';
+
+      try {
+        const { initPythonOcr } = await import('./ocr');
+
+        initPythonOcr();
+
+        expect(mockSpawn).toHaveBeenCalledWith(
+          path.join('/mock/resources', 'fanyi_ocr.exe'),
+          expect.objectContaining({
+            env: expect.objectContaining({
+              OCR_PUBLIC_PATH: '/mock/resources',
+            }),
+          })
+        );
+      } finally {
+        Object.defineProperty(process, 'resourcesPath', {
+          value: originalResourcesPath,
+          configurable: true,
+        });
+      }
+    });
+  });
+
   it('does not signal or kill a process that already exited', async () => {
     const { initPythonOcr, cleanUpPythonOcr } = await import('./ocr');
 
