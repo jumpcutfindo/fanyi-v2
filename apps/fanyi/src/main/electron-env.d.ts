@@ -26,6 +26,7 @@ interface Window {
   ipcRenderer: import('electron').IpcRenderer;
   api: {
     getOcrStatus: () => Promise<OcrStatus>;
+    onOcrStatusChanged: (listener: (status: OcrStatus) => void) => () => void;
     performOcrWithScreenshot: (buffer: Buffer) => Promise<OcrResponse>;
 
     addScreenshotPreset: (preset: AddScreenshotPresetPayload) => Promise<void>;

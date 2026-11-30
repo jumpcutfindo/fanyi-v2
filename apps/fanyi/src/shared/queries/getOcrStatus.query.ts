@@ -1,9 +1,21 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+
+const ocrStatusQueryKey = ['ocr-status'];
 
 export function useGetOcrStatusQuery() {
-  return useQuery({
-    queryKey: ['ocr-status'],
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: ocrStatusQueryKey,
     queryFn: () => window.api.getOcrStatus(),
-    refetchInterval: 2000,
   });
+
+  useEffect(() => {
+    return window.api.onOcrStatusChanged((status) => {
+      queryClient.setQueryData(ocrStatusQueryKey, status);
+    });
+  }, [queryClient]);
+
+  return query;
 }

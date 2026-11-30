@@ -1,6 +1,6 @@
 import os from 'os';
-import { app, ipcMain, shell } from 'electron';
-import { getOcrStatus, runOcr } from './services/ocr';
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { getOcrStatus, onOcrStatusChange, runOcr } from './services/ocr';
 
 import { logger } from '@main/logger';
 import {
@@ -33,6 +33,16 @@ import {
 } from '@main/services/screenshot';
 
 export function registerIpcHandlers() {
+  // Push OCR status changes to every open window instead of making the
+  // renderer poll `get-ocr-status`.
+  onOcrStatusChange((status) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) {
+        window.webContents.send('ocr-status-changed', status);
+      }
+    }
+  });
+
   ipcMain.handle('take-screenshot-with-preset', async (_event, preset) => {
     try {
       const screenshot = await takeScreenshotWithPreset(preset);
