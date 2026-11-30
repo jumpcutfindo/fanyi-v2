@@ -43,6 +43,16 @@ const OCR_SHUTDOWN_TIMEOUT_MS = 3000;
 // temp image pending forever.
 const OCR_REQUEST_TIMEOUT_MS = 30000;
 
+// The OCR process holds a large model in memory, so it is stopped once it has
+// been idle for this long. The next request starts it again transparently.
+const IDLE_SHUTDOWN_MS = 15 * 60 * 1000;
+
+let idleShutdownTimer: NodeJS.Timeout | null = null;
+
+// Number of OCR requests currently waiting on a response. The idle timer must
+// never stop the process while this is non-zero.
+let inFlightOcrRequests = 0;
+
 /**
  * Subscribes to OCR status changes. Returns a function that unsubscribes.
  */
@@ -70,7 +80,67 @@ function setOcrStatus(status: OcrStatus) {
   }
 
   ocrStatus = status;
+
+  // An available process starts its idle countdown; any other status means
+  // there is nothing to stop (yet), so a pending timer is canceled.
+  if (status === 'available') {
+    scheduleIdleShutdown();
+  } else {
+    clearIdleShutdownTimer();
+  }
+
   notifyOcrStatus();
+}
+
+function clearIdleShutdownTimer() {
+  if (idleShutdownTimer) {
+    clearTimeout(idleShutdownTimer);
+    idleShutdownTimer = null;
+  }
+}
+
+/**
+ * (Re)arms the idle shutdown timer. Starting a request also calls this while
+ * the counter is non-zero, which cancels the timer; it is armed again when the
+ * last request settles. Using one rule for both keeps the process alive only
+ * while it has demand.
+ */
+function scheduleIdleShutdown() {
+  clearIdleShutdownTimer();
+
+  if (ocrStatus !== 'available' || inFlightOcrRequests > 0) {
+    return;
+  }
+
+  idleShutdownTimer = setTimeout(() => {
+    idleShutdownTimer = null;
+    void handleIdleShutdown();
+  }, IDLE_SHUTDOWN_MS);
+
+  // The idle timer alone must not keep the host process alive.
+  idleShutdownTimer.unref?.();
+}
+
+/**
+ * Stops the OCR process after it has been idle. Async errors are logged here
+ * so the timer callback never produces an unhandled rejection.
+ */
+async function handleIdleShutdown() {
+  try {
+    // A new request may have started since the timer fired. Let the request's
+    // settle path re-arm the timer instead of stopping the process now.
+    if (inFlightOcrRequests > 0) {
+      scheduleIdleShutdown();
+      return;
+    }
+
+    logger.info(
+      `OCR service idle for ${IDLE_SHUTDOWN_MS} ms, shutting down the process`
+    );
+    await cleanUpPythonOcr();
+  } catch (error) {
+    logger.error(`Failed to shut down idle OCR service: ${error}`);
+  }
 }
 
 /**
@@ -183,6 +253,12 @@ export function sendCommand(command: OcrCommandPayload) {
 }
 
 function initPythonOcr() {
+  // Concurrent lazy restarts must not spawn more than one process.
+  if (pythonOcr && isProcessRunning(pythonOcr)) {
+    return;
+  }
+
+  clearIdleShutdownTimer();
   ocrStatus = 'startup';
   notifyOcrStatus();
 
@@ -308,6 +384,10 @@ function killProcessTree(proc: ChildProcess): Promise<void> {
 }
 
 async function cleanUpPythonOcr(): Promise<void> {
+  // Stop the idle timer first so it cannot restart the process mid-shutdown
+  // (or after the app quit handler has run).
+  clearIdleShutdownTimer();
+
   const proc = pythonOcr;
 
   if (!proc) {
@@ -367,26 +447,61 @@ function deleteTempImage(filePath: string) {
   }
 }
 
+/**
+ * Starts the OCR process on demand after it was shut down or failed. The
+ * initial warm-up is still deferred by main, so `startup` without a process
+ * means "wait", not "start": requests in that window are queued as before.
+ *
+ * Returns a promise only when an existing failed process has to be torn down
+ * first, so the common path does not add an extra tick before the request is
+ * sent.
+ */
+function ensureOcrRunning(): Promise<void> | null {
+  if (ocrStatus !== 'shutdown' && ocrStatus !== 'unavailable') {
+    return null;
+  }
+
+  // A failed process can still hold its reference and streams. Tear it down
+  // before replacing it so its listeners and pipes are released.
+  if (pythonOcr) {
+    return cleanUpPythonOcr().then(() => {
+      initPythonOcr();
+    });
+  }
+
+  initPythonOcr();
+  return null;
+}
+
 async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
   // Warm-up is deferred until after the window is shown. Requests made in the
   // meantime wait for the process instead of failing.
+  const restart = ensureOcrRunning();
+
+  if (restart) {
+    await restart;
+  }
+
   await waitForOcrInitialization();
 
+  // 1. Ensure the persistent process is running
+  if (
+    !pythonOcr ||
+    pythonOcr.killed ||
+    !incomingDataStream ||
+    !outgoingDataStream
+  ) {
+    throw new Error('Python OCR service is not initialized or is closed.');
+  }
+
+  const dataStream = incomingDataStream;
+
+  // A request resets the idle countdown. The timer stays canceled until the
+  // last in-flight request settles.
+  inFlightOcrRequests += 1;
+  scheduleIdleShutdown();
+
   return new Promise((resolve, reject) => {
-    // 1. Ensure the persistent process is running
-    if (
-      !pythonOcr ||
-      pythonOcr.killed ||
-      !incomingDataStream ||
-      !outgoingDataStream
-    ) {
-      return reject(
-        new Error('Python OCR service is not initialized or is closed.')
-      );
-    }
-
-    const dataStream = incomingDataStream;
-
     let tempFilePath: string | null = null;
     let settled = false;
     let timeout: NodeJS.Timeout | null = null;
@@ -413,7 +528,12 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
         deleteTempImage(tempFilePath);
       }
 
+      inFlightOcrRequests = Math.max(0, inFlightOcrRequests - 1);
       settle();
+
+      // The process is idle again once the last request settles, so restart
+      // the countdown from this point.
+      scheduleIdleShutdown();
     }
 
     // Request-level listener: resolves on a result, rejects on a Python error.
