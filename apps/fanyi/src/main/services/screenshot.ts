@@ -7,14 +7,38 @@ import {
 } from '@shared/types/screenshot';
 import { logger } from '@main/logger';
 
+type GetSourcesOptions = Parameters<typeof desktopCapturer.getSources>[0];
+
+// `desktopCapturer.getSources` is expensive and not reentrant-friendly when
+// called concurrently. Serialize calls behind a module-level queue so at most
+// one enumeration runs at a time. Each call releases the queue when it settles,
+// so a rejected call cannot block later ones.
+let getSourcesQueue: Promise<void> = Promise.resolve();
+
+async function getSources(options: GetSourcesOptions) {
+  const waitFor = getSourcesQueue;
+
+  let release = () => {};
+  getSourcesQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  try {
+    await waitFor;
+    return await desktopCapturer.getSources(options);
+  } finally {
+    release();
+  }
+}
+
 /**
  * Captures a screenshot of the primary screen and returns it as a Buffer.
  * @returns A Promise that resolves with the screenshot data as a Buffer.
  */
 async function takeScreenshot(options: ScreenshotOptions): Promise<Buffer> {
   try {
-    const sources = await desktopCapturer.getSources({
-      types: ['screen', 'window'],
+    const sources = await getSources({
+      types: [options.type],
       thumbnailSize: { width: 2560, height: 1440 },
     });
 
@@ -40,7 +64,7 @@ export async function takeScreenshotWithPreset(preset: CustomScreenshotPreset) {
 }
 
 export async function getScreenshotSources(): Promise<ScreenshotSource[]> {
-  const sources = await desktopCapturer.getSources({
+  const sources = await getSources({
     types: ['screen', 'window'],
     thumbnailSize: { width: 2560, height: 1440 },
   });
