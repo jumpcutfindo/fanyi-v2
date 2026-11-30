@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 
 import {
   CreateDictionaryEntryPayload,
@@ -8,7 +8,7 @@ import {
   UpdateDictionaryEntryPayload,
   UpdateDictionaryPayload,
 } from '@shared/types/dictionary';
-import { OcrResponse } from '@shared/types/ocr';
+import { OcrResponse, OcrStatus } from '@shared/types/ocr';
 import { UserPreferences } from '@shared/types/preferences';
 import {
   AddScreenshotPresetPayload,
@@ -65,6 +65,17 @@ contextBridge.exposeInMainWorld('api', {
   performOcrWithScreenshot: (buffer: Buffer): Promise<OcrResponse> =>
     ipcRenderer.invoke('perform-ocr-with-screenshot', buffer),
   getOcrStatus: () => ipcRenderer.invoke('get-ocr-status'),
+  onOcrStatusChanged: (listener: (status: OcrStatus) => void) => {
+    const handler = (_event: IpcRendererEvent, status: OcrStatus) => {
+      listener(status);
+    };
+
+    ipcRenderer.on('ocr-status-changed', handler);
+
+    return () => {
+      ipcRenderer.removeListener('ocr-status-changed', handler);
+    };
+  },
 
   getDictionaryEntryOfWord: (word: string): Promise<DictionaryEntry | null> =>
     ipcRenderer.invoke('get-dictionary-entry-of-word', word),

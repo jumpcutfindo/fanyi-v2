@@ -18,6 +18,10 @@ import { getBackgroundColor, getTitlebarStyle } from '@main/utils/styles';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// Give the window time to become interactive before the OCR model starts
+// loading. `runOcr` waits for the process, so early requests are queued.
+const OCR_WARMUP_DELAY_MS = 2000;
+
 // The built directory structure
 //
 // ├─┬─┬ dist
@@ -125,8 +129,7 @@ if (!hasSingleInstanceLock) {
     registerDefaultKeybinds();
     registerPresetKeybinds();
 
-    // Setup underlying processes
-    initPythonOcr();
+    // Dictionaries must be ready before lookups are performed.
     initDefaultDictionary();
     initLocalDictionaries();
 
@@ -142,5 +145,10 @@ if (!hasSingleInstanceLock) {
     });
 
     createWindow();
+
+    // Warm up OCR after the window is usable instead of blocking startup.
+    setTimeout(() => {
+      initPythonOcr();
+    }, OCR_WARMUP_DELAY_MS);
   });
 }

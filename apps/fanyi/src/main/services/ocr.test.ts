@@ -2,6 +2,8 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { OcrStatus } from '@shared/types/ocr';
+
 const { mockSpawn, mockExecFile, mockUuid, mockGetPath } = vi.hoisted(() => ({
   mockSpawn: vi.fn(),
   mockExecFile: vi.fn(),
@@ -44,6 +46,7 @@ vi.mock('@main/logger');
 function createStream() {
   return {
     on: vi.fn(),
+    removeListener: vi.fn(),
     destroy: vi.fn(),
     end: vi.fn(),
     write: vi.fn(),
@@ -66,6 +69,19 @@ function createProcess() {
     createStream(), // LOGS
   ];
   return proc;
+}
+
+function emitIncomingData(
+  target: ReturnType<typeof createProcess>,
+  payload: unknown
+) {
+  const dataHandlers = target.stdio[4].on.mock.calls.filter(
+    ([event]: [string]) => event === 'data'
+  );
+
+  // The most recently attached handler is the request-level one when an OCR
+  // request is in flight, and the general handler otherwise.
+  dataHandlers.at(-1)?.[1](JSON.stringify(payload));
 }
 
 const originalPlatform = process.platform;
@@ -185,5 +201,105 @@ describe('ocr service', () => {
       JSON.stringify({ action: 'run_ocr', image_path: '/tmp/image.png' })
     );
     expect(outgoing.write).toHaveBeenNthCalledWith(2, '\n');
+  });
+
+  it('emits startup then available when the model is ready', async () => {
+    const { initPythonOcr, onOcrStatusChange } = await import('./ocr');
+
+    const statuses: OcrStatus[] = [];
+    const unsubscribe = onOcrStatusChange((status) => statuses.push(status));
+
+    initPythonOcr();
+    expect(statuses).toEqual(['startup']);
+
+    emitIncomingData(proc, { action: 'model_ready' });
+    expect(statuses).toEqual(['startup', 'available']);
+
+    unsubscribe();
+    proc.emit('error', new Error('ignored'));
+    expect(statuses).toEqual(['startup', 'available']);
+  });
+
+  it('emits shutdown on cleanup', async () => {
+    const { initPythonOcr, cleanUpPythonOcr, onOcrStatusChange } = await import(
+      './ocr'
+    );
+
+    const statuses: OcrStatus[] = [];
+    onOcrStatusChange((status) => statuses.push(status));
+
+    initPythonOcr();
+    const cleanup = cleanUpPythonOcr();
+
+    expect(statuses).toEqual(['startup', 'shutdown']);
+
+    proc.emit('exit', 0, null);
+    await cleanup;
+
+    // The exit caused by cleanup must not be reported as unavailable.
+    expect(statuses).toEqual(['startup', 'shutdown']);
+  });
+
+  it('emits unavailable when the OCR process errors', async () => {
+    const { initPythonOcr, onOcrStatusChange } = await import('./ocr');
+
+    const statuses: OcrStatus[] = [];
+    onOcrStatusChange((status) => statuses.push(status));
+
+    initPythonOcr();
+    proc.emit('error', new Error('spawn failed'));
+
+    expect(statuses).toEqual(['startup', 'unavailable']);
+  });
+
+  it('emits unavailable when the OCR process exits unexpectedly', async () => {
+    const { initPythonOcr, onOcrStatusChange } = await import('./ocr');
+
+    const statuses: OcrStatus[] = [];
+    onOcrStatusChange((status) => statuses.push(status));
+
+    initPythonOcr();
+    proc.exitCode = 1;
+    proc.emit('exit', 1, null);
+
+    expect(statuses).toEqual(['startup', 'unavailable']);
+  });
+
+  it('queues an OCR request made before initialization', async () => {
+    const { initPythonOcr, runOcr } = await import('./ocr');
+
+    const resultPromise = runOcr(Buffer.from('image'));
+
+    let settled = false;
+    resultPromise.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      }
+    );
+
+    await Promise.resolve();
+    expect(mockSpawn).not.toHaveBeenCalled();
+    expect(settled).toBe(false);
+
+    initPythonOcr();
+
+    await vi.waitFor(() => {
+      expect(proc.stdio[3].write).toHaveBeenCalledWith(
+        expect.stringContaining('"action":"run_ocr"')
+      );
+    });
+
+    emitIncomingData(proc, {
+      action: 'ocr_result',
+      data: { results: [], segmented_text: [] },
+    });
+
+    await expect(resultPromise).resolves.toEqual({
+      results: [],
+      segmented_text: [],
+    });
   });
 });

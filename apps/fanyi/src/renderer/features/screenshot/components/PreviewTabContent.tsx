@@ -30,7 +30,14 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
   const addTab = useTabStore((state) => state.addTab);
 
   const showMetadataAndButtons = sidebarState.state !== 'editor';
-  const canRequestOcr = ocrStatus === 'available' && screenshot;
+  const isOcrStarting = ocrStatus === 'startup';
+
+  // Requests made while OCR is warming up are allowed: `runOcr` waits for the
+  // process and the Python side queues commands until `model_ready`. Only a
+  // service that is actually unavailable/shutting down disables the action.
+  const canRequestOcr =
+    Boolean(screenshot) && (ocrStatus === 'available' || isOcrStarting);
+  const canEditPreset = Boolean(screenshot);
 
   if (!preset) {
     return null;
@@ -75,7 +82,7 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
                   variant="secondary"
                   className="group border border-emerald-600 shadow-none hover:bg-emerald-600"
                   onClick={() => {
-                    if (!canRequestOcr) {
+                    if (!canRequestOcr || !screenshot) {
                       return;
                     }
 
@@ -95,7 +102,11 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
                   <Play className="group-hover:text-primary-foreground group-hover:fill-primary-foreground fill-emerald-600 text-emerald-600" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">Execute OCR</TooltipContent>
+              <TooltipContent side="bottom">
+                {isOcrStarting
+                  ? 'Execute OCR (starting, will run when ready)'
+                  : 'Execute OCR'}
+              </TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -108,7 +119,7 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
                       options: { mode: 'edit', initialPreset: preset },
                     })
                   }
-                  disabled={!canRequestOcr}
+                  disabled={!canEditPreset}
                   type="button"
                 >
                   <Pencil className="group-hover:text-primary-foreground text-amber-600" />

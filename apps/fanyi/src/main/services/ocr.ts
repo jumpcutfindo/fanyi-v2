@@ -29,7 +29,63 @@ let logStream: Stream.Readable,
 
 let ocrStatus: OcrStatus = 'startup';
 
+type OcrStatusListener = (status: OcrStatus) => void;
+
+const ocrStatusListeners = new Set<OcrStatusListener>();
+
+let resolveOcrInitialization: (() => void) | null = null;
+let ocrInitialization: Promise<void> | null = null;
+
 const OCR_SHUTDOWN_TIMEOUT_MS = 3000;
+
+/**
+ * Subscribes to OCR status changes. Returns a function that unsubscribes.
+ */
+function onOcrStatusChange(listener: OcrStatusListener): () => void {
+  ocrStatusListeners.add(listener);
+
+  return () => {
+    ocrStatusListeners.delete(listener);
+  };
+}
+
+function notifyOcrStatus() {
+  for (const listener of ocrStatusListeners) {
+    try {
+      listener(ocrStatus);
+    } catch (error) {
+      logger.error(`Failed to notify OCR status listener: ${error}`);
+    }
+  }
+}
+
+function setOcrStatus(status: OcrStatus) {
+  if (ocrStatus === status) {
+    return;
+  }
+
+  ocrStatus = status;
+  notifyOcrStatus();
+}
+
+/**
+ * Resolves once the OCR process has been spawned and its streams are ready.
+ * `runOcr` awaits this so requests made before warm-up starts are queued
+ * instead of failing.
+ */
+function waitForOcrInitialization(): Promise<void> {
+  if (pythonOcr && incomingDataStream && outgoingDataStream) {
+    return Promise.resolve();
+  }
+
+  if (!ocrInitialization) {
+    ocrInitialization = new Promise((resolve) => {
+      resolveOcrInitialization = resolve;
+    });
+  }
+
+  return ocrInitialization;
+}
 
 function getPythonExecutablePath(): string {
   // In development, the executable is in the pyinstaller dist folder
@@ -60,7 +116,7 @@ function handleIncomingData(data: string | Buffer<ArrayBufferLike>) {
     switch (payload.action) {
       case 'model_ready':
         logger.info('OCR model is ready to be used');
-        ocrStatus = 'available';
+        setOcrStatus('available');
         break;
       case 'ocr_result':
         logger.info('Received OCR result from Python process');
@@ -123,6 +179,7 @@ export function sendCommand(command: OcrCommandPayload) {
 
 function initPythonOcr() {
   ocrStatus = 'startup';
+  notifyOcrStatus();
 
   const pythonExecutable = getPythonExecutablePath();
 
@@ -157,6 +214,34 @@ function initPythonOcr() {
   outgoingDataStream = streams[
     FileDescriptors.DATA_OUT
   ] as unknown as fs.WriteStream;
+
+  // A process-level failure means the service is no longer usable. Errors
+  // reported per OCR request are handled in `handleIncomingData` instead and
+  // do not mark the whole service unavailable.
+  pythonOcr.on('error', (error) => {
+    if (ocrStatus === 'shutdown') {
+      return;
+    }
+
+    logger.error(`Python OCR process error: ${error}`);
+    setOcrStatus('unavailable');
+  });
+
+  pythonOcr.on('exit', (code, signal) => {
+    if (ocrStatus === 'shutdown') {
+      return;
+    }
+
+    logger.warn(
+      `Python OCR process exited unexpectedly (code: ${code}, signal: ${signal})`
+    );
+    setOcrStatus('unavailable');
+  });
+
+  // Wake any OCR request that was queued while the process was starting.
+  resolveOcrInitialization?.();
+  resolveOcrInitialization = null;
+  ocrInitialization = null;
 }
 
 function isProcessRunning(proc: ChildProcess): boolean {
@@ -226,7 +311,7 @@ async function cleanUpPythonOcr(): Promise<void> {
 
   // Clear the reference immediately so concurrent/re-entrant cleanups are no-ops.
   pythonOcr = null;
-  ocrStatus = 'shutdown';
+  setOcrStatus('shutdown');
   logger.info('Stopping python OCR service...');
 
   // Ask Python to exit before closing the outgoing stream, otherwise the
@@ -258,7 +343,11 @@ function getOcrStatus(): Promise<OcrStatus> {
   return Promise.resolve(ocrStatus);
 }
 
-function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
+async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
+  // Warm-up is deferred until after the window is shown. Requests made in the
+  // meantime wait for the process instead of failing.
+  await waitForOcrInitialization();
+
   return new Promise((resolve, reject) => {
     // 1. Ensure the persistent process is running
     if (
@@ -316,4 +405,10 @@ function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
   });
 }
 
-export { initPythonOcr, cleanUpPythonOcr, getOcrStatus, runOcr };
+export {
+  initPythonOcr,
+  cleanUpPythonOcr,
+  getOcrStatus,
+  onOcrStatusChange,
+  runOcr,
+};
