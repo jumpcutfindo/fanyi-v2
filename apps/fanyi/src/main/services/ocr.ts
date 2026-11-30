@@ -38,6 +38,11 @@ let ocrInitialization: Promise<void> | null = null;
 
 const OCR_SHUTDOWN_TIMEOUT_MS = 3000;
 
+// A single OCR request should finish well within this window. It exists so a
+// dropped response cannot leave the request promise, its data listener and the
+// temp image pending forever.
+const OCR_REQUEST_TIMEOUT_MS = 30000;
+
 /**
  * Subscribes to OCR status changes. Returns a function that unsubscribes.
  */
@@ -343,6 +348,25 @@ function getOcrStatus(): Promise<OcrStatus> {
   return Promise.resolve(ocrStatus);
 }
 
+/**
+ * Best-effort removal of a request's temp image. Never throws: on Windows the
+ * file may still be held open by Python, and a failed cleanup must not mask the
+ * request's actual result.
+ */
+function deleteTempImage(filePath: string) {
+  try {
+    fs.unlinkSync(filePath);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+
+    if (code === 'ENOENT') {
+      return;
+    }
+
+    logger.warn(`Failed to delete OCR temp image ${filePath}: ${error}`);
+  }
+}
+
 async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
   // Warm-up is deferred until after the window is shown. Requests made in the
   // meantime wait for the process instead of failing.
@@ -361,22 +385,69 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
       );
     }
 
-    // Create a one-time listener for the response
-    const onData = (data: string | Buffer<ArrayBufferLike>) => {
-      if (!incomingDataStream) return;
+    const dataStream = incomingDataStream;
 
-      const payload = JSON.parse(data.toString('utf-8')) as IncomingDataPayload;
+    let tempFilePath: string | null = null;
+    let settled = false;
+    let timeout: NodeJS.Timeout | null = null;
 
-      // Look for a newline character to signal the end of the response
-      if (payload.action === 'ocr_result') {
-        // Remove the listener to avoid processing old data on the next request
-        incomingDataStream.removeListener('data', onData);
-        resolve(payload.data);
+    /**
+     * Single settle path: clears the timer, removes the request listener
+     * exactly once and deletes the temp image before settling the promise.
+     */
+    function finish(settle: () => void) {
+      if (settled) {
+        return;
       }
-    };
+
+      settled = true;
+
+      if (timeout) {
+        clearTimeout(timeout);
+        timeout = null;
+      }
+
+      dataStream.removeListener('data', onData);
+
+      if (tempFilePath) {
+        deleteTempImage(tempFilePath);
+      }
+
+      settle();
+    }
+
+    // Request-level listener: resolves on a result, rejects on a Python error.
+    function onData(data: string | Buffer<ArrayBufferLike>) {
+      if (settled) {
+        return;
+      }
+
+      let payload: IncomingDataPayload;
+
+      try {
+        payload = JSON.parse(data.toString('utf-8')) as IncomingDataPayload;
+      } catch (error) {
+        logger.error(`Failed to parse OCR response: ${error}`);
+        return;
+      }
+
+      if (payload.action === 'ocr_result') {
+        finish(() => resolve(payload.data));
+      } else if (payload.action === 'error') {
+        finish(() => reject(new Error(payload.message)));
+      }
+    }
 
     // Attach listeners for this specific request
-    incomingDataStream.on('data', onData);
+    dataStream.on('data', onData);
+
+    timeout = setTimeout(() => {
+      finish(() =>
+        reject(
+          new Error(`OCR request timed out after ${OCR_REQUEST_TIMEOUT_MS} ms`)
+        )
+      );
+    }, OCR_REQUEST_TIMEOUT_MS);
 
     try {
       const appDataDir = path.join(app.getPath('temp'), 'fanyi');
@@ -387,7 +458,7 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
       }
 
       const tempFileName = `ocr-image_${uuidv4()}.png`;
-      const tempFilePath = path.join(appDataDir, tempFileName);
+      tempFilePath = path.join(appDataDir, tempFileName);
 
       fs.writeFileSync(tempFilePath, imageBuffer);
 
@@ -399,8 +470,9 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
       });
     } catch (err) {
       // Clean up in case of an immediate write error
-      incomingDataStream.removeListener('data', onData);
-      reject(new Error(`Failed to write to Python process: ${err}`));
+      finish(() =>
+        reject(new Error(`Failed to write to Python process: ${err}`))
+      );
     }
   });
 }
