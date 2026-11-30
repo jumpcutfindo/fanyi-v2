@@ -88,6 +88,21 @@ function emitIncomingData(
   dataHandlers.at(-1)?.[1](JSON.stringify(payload));
 }
 
+/**
+ * Emits to the process-level data handler rather than a request handler. Used
+ * when a request is still in flight but a status payload must be delivered.
+ */
+function emitGeneralData(
+  target: ReturnType<typeof createProcess>,
+  payload: unknown
+) {
+  const dataHandlers = target.stdio[4].on.mock.calls.filter(
+    ([event]: [string]) => event === 'data'
+  );
+
+  dataHandlers[0]?.[1](JSON.stringify(payload));
+}
+
 const originalPlatform = process.platform;
 
 function tempImagePath() {
@@ -392,6 +407,224 @@ describe('ocr service', () => {
     );
     expect(proc.stdio[4].removeListener).toHaveBeenCalledTimes(1);
     expect(mockUnlink).toHaveBeenCalledWith(tempImagePath());
+  });
+
+  describe('idle shutdown', () => {
+    const IDLE_SHUTDOWN_MS = 15 * 60 * 1000;
+
+    /**
+     * Completes an idle shutdown whose process never exits by advancing the
+     * graceful-exit timeout, so the cleanup promise can settle.
+     */
+    async function finishIdleShutdown() {
+      await vi.advanceTimersByTimeAsync(IDLE_SHUTDOWN_MS);
+      await vi.advanceTimersByTimeAsync(3000);
+    }
+
+    it('shuts down the process after the idle timeout', async () => {
+      vi.useFakeTimers();
+      const { initPythonOcr, onOcrStatusChange } = await import('./ocr');
+
+      const statuses: OcrStatus[] = [];
+      onOcrStatusChange((status) => statuses.push(status));
+
+      initPythonOcr();
+      emitIncomingData(proc, { action: 'model_ready' });
+
+      expect(statuses).toEqual(['startup', 'available']);
+
+      await vi.advanceTimersByTimeAsync(IDLE_SHUTDOWN_MS - 1);
+      expect(statuses).toEqual(['startup', 'available']);
+
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(statuses).toEqual(['startup', 'available', 'shutdown']);
+      expect(proc.stdio[3].write).toHaveBeenCalledWith(
+        JSON.stringify({ action: 'exit' })
+      );
+
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(mockExecFile).toHaveBeenCalledWith(
+        'taskkill',
+        ['/pid', '4321', '/T', '/F'],
+        expect.any(Function)
+      );
+    });
+
+    it('does not shut down while a request is in flight', async () => {
+      vi.useFakeTimers();
+      const { initPythonOcr, onOcrStatusChange, runOcr } = await import(
+        './ocr'
+      );
+
+      const statuses: OcrStatus[] = [];
+      onOcrStatusChange((status) => statuses.push(status));
+
+      initPythonOcr();
+      emitIncomingData(proc, { action: 'model_ready' });
+
+      // Start the request just before the original idle deadline.
+      await vi.advanceTimersByTimeAsync(IDLE_SHUTDOWN_MS - 1000);
+
+      const resultPromise = runOcr(Buffer.from('image'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(proc.stdio[3].write).toHaveBeenCalledWith(
+        expect.stringContaining('"action":"run_ocr"')
+      );
+
+      // Move past the deadline the timer had before the request started.
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(statuses).toEqual(['startup', 'available']);
+      expect(proc.stdio[3].write).not.toHaveBeenCalledWith(
+        JSON.stringify({ action: 'exit' })
+      );
+
+      emitIncomingData(proc, {
+        action: 'ocr_result',
+        data: { results: [], segmented_text: [] },
+      });
+      await expect(resultPromise).resolves.toEqual({
+        results: [],
+        segmented_text: [],
+      });
+
+      // The settle path arms the timer again from the moment the last request
+      // finished, so the process can still shut down later.
+      await vi.advanceTimersByTimeAsync(IDLE_SHUTDOWN_MS - 1);
+      expect(statuses).toEqual(['startup', 'available']);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(statuses).toEqual(['startup', 'available', 'shutdown']);
+    });
+
+    it('resets the idle timer when an OCR request starts', async () => {
+      vi.useFakeTimers();
+      const { initPythonOcr, onOcrStatusChange, runOcr } = await import(
+        './ocr'
+      );
+
+      const statuses: OcrStatus[] = [];
+      onOcrStatusChange((status) => statuses.push(status));
+
+      initPythonOcr();
+      emitIncomingData(proc, { action: 'model_ready' });
+
+      // Spend most of the idle window, then make a request.
+      await vi.advanceTimersByTimeAsync(IDLE_SHUTDOWN_MS - 5 * 60 * 1000);
+
+      const resultPromise = runOcr(Buffer.from('image'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      emitIncomingData(proc, {
+        action: 'ocr_result',
+        data: { results: [], segmented_text: [] },
+      });
+      await expect(resultPromise).resolves.toEqual({
+        results: [],
+        segmented_text: [],
+      });
+
+      // The original deadline has passed, but the request restarted it.
+      await vi.advanceTimersByTimeAsync(IDLE_SHUTDOWN_MS - 1);
+      expect(statuses).toEqual(['startup', 'available']);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(statuses).toEqual(['startup', 'available', 'shutdown']);
+    });
+
+    it('restarts the process and sends the request after shutdown', async () => {
+      vi.useFakeTimers();
+      const secondProc = createProcess();
+      mockSpawn.mockReturnValueOnce(proc).mockReturnValueOnce(secondProc);
+
+      const { initPythonOcr, runOcr } = await import('./ocr');
+
+      initPythonOcr();
+      emitIncomingData(proc, { action: 'model_ready' });
+
+      await finishIdleShutdown();
+      expect(mockSpawn).toHaveBeenCalledTimes(1);
+
+      const resultPromise = runOcr(Buffer.from('image'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(mockSpawn).toHaveBeenCalledTimes(2);
+      expect(secondProc.stdio[3].write).toHaveBeenCalledWith(
+        expect.stringContaining('"action":"run_ocr"')
+      );
+
+      emitIncomingData(secondProc, {
+        action: 'ocr_result',
+        data: { results: [], segmented_text: [] },
+      });
+      await expect(resultPromise).resolves.toEqual({
+        results: [],
+        segmented_text: [],
+      });
+    });
+
+    it('emits shutdown, startup then available when restarting', async () => {
+      vi.useFakeTimers();
+      const secondProc = createProcess();
+      mockSpawn.mockReturnValueOnce(proc).mockReturnValueOnce(secondProc);
+
+      const { initPythonOcr, onOcrStatusChange, runOcr } = await import(
+        './ocr'
+      );
+
+      const statuses: OcrStatus[] = [];
+      onOcrStatusChange((status) => statuses.push(status));
+
+      initPythonOcr();
+      emitIncomingData(proc, { action: 'model_ready' });
+      expect(statuses).toEqual(['startup', 'available']);
+
+      await finishIdleShutdown();
+      expect(statuses).toEqual(['startup', 'available', 'shutdown']);
+
+      const resultPromise = runOcr(Buffer.from('image'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(statuses).toEqual(['startup', 'available', 'shutdown', 'startup']);
+
+      emitIncomingData(secondProc, {
+        action: 'ocr_result',
+        data: { results: [], segmented_text: [] },
+      });
+      await expect(resultPromise).resolves.toEqual({
+        results: [],
+        segmented_text: [],
+      });
+
+      emitGeneralData(secondProc, { action: 'model_ready' });
+      expect(statuses).toEqual([
+        'startup',
+        'available',
+        'shutdown',
+        'startup',
+        'available',
+      ]);
+    });
+
+    it('stops the idle timer when cleanup runs', async () => {
+      vi.useFakeTimers();
+      const { initPythonOcr, cleanUpPythonOcr } = await import('./ocr');
+
+      initPythonOcr();
+      emitIncomingData(proc, { action: 'model_ready' });
+
+      const cleanup = cleanUpPythonOcr();
+      proc.emit('exit', 0, null);
+      await cleanup;
+
+      // A timer left armed would spawn a fresh process after quitting.
+      await vi.advanceTimersByTimeAsync(IDLE_SHUTDOWN_MS);
+
+      expect(mockSpawn).toHaveBeenCalledTimes(1);
+      expect(proc.stdio[3].write).not.toHaveBeenCalledWith(
+        expect.stringContaining('"action":"run_ocr"')
+      );
+    });
   });
 
   it('removes the request listener exactly once when a request settles', async () => {
