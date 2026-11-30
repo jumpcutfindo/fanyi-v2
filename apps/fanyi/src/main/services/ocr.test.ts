@@ -1,15 +1,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { EventEmitter } from 'node:events';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OcrStatus } from '@shared/types/ocr';
 
-const { mockSpawn, mockExecFile, mockUuid, mockGetPath } = vi.hoisted(() => ({
-  mockSpawn: vi.fn(),
-  mockExecFile: vi.fn(),
-  mockUuid: vi.fn(),
-  mockGetPath: vi.fn(),
-}));
+const { mockSpawn, mockExecFile, mockUuid, mockGetPath, mockUnlink } =
+  vi.hoisted(() => ({
+    mockSpawn: vi.fn(),
+    mockExecFile: vi.fn(),
+    mockUuid: vi.fn(),
+    mockGetPath: vi.fn(),
+    mockUnlink: vi.fn(),
+  }));
 
 vi.mock('electron', () => ({
   app: {
@@ -34,6 +37,7 @@ vi.mock('fs', () => ({
     existsSync: vi.fn(),
     mkdirSync: vi.fn(),
     writeFileSync: vi.fn(),
+    unlinkSync: mockUnlink,
   },
 }));
 
@@ -85,6 +89,10 @@ function emitIncomingData(
 }
 
 const originalPlatform = process.platform;
+
+function tempImagePath() {
+  return path.join('/mock/user-data', 'fanyi', 'ocr-image_mock-uuid.png');
+}
 
 describe('ocr service', () => {
   let proc: ReturnType<typeof createProcess>;
@@ -301,5 +309,117 @@ describe('ocr service', () => {
       results: [],
       segmented_text: [],
     });
+  });
+
+  it('resolves the OCR result and deletes the temp image', async () => {
+    const { initPythonOcr, runOcr } = await import('./ocr');
+
+    initPythonOcr();
+    const resultPromise = runOcr(Buffer.from('image'));
+
+    await vi.waitFor(() => {
+      expect(proc.stdio[3].write).toHaveBeenCalledWith(
+        expect.stringContaining('"action":"run_ocr"')
+      );
+    });
+
+    emitIncomingData(proc, {
+      action: 'ocr_result',
+      data: { results: [], segmented_text: [] },
+    });
+
+    await expect(resultPromise).resolves.toEqual({
+      results: [],
+      segmented_text: [],
+    });
+
+    expect(mockUnlink).toHaveBeenCalledWith(tempImagePath());
+  });
+
+  it('rejects and cleans up when the request times out', async () => {
+    vi.useFakeTimers();
+    const { initPythonOcr, runOcr } = await import('./ocr');
+
+    initPythonOcr();
+    const resultPromise = runOcr(Buffer.from('image'));
+    const outcome = resultPromise.catch((error: Error) => error);
+
+    // Let the queued request attach its listener and start the timeout.
+    await Promise.resolve();
+    expect(proc.stdio[3].write).toHaveBeenCalledWith(
+      expect.stringContaining('"action":"run_ocr"')
+    );
+
+    await vi.advanceTimersByTimeAsync(30000);
+
+    const error = await outcome;
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      'OCR request timed out after 30000 ms'
+    );
+    expect(proc.stdio[4].removeListener).toHaveBeenCalledTimes(1);
+    expect(mockUnlink).toHaveBeenCalledWith(tempImagePath());
+
+    // Late data must be ignored once the request has settled.
+    emitIncomingData(proc, {
+      action: 'ocr_result',
+      data: { results: [], segmented_text: [] },
+    });
+
+    expect(proc.stdio[4].removeListener).toHaveBeenCalledTimes(1);
+    expect(mockUnlink).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects with the Python error message and deletes the temp image', async () => {
+    const { initPythonOcr, runOcr } = await import('./ocr');
+
+    initPythonOcr();
+    const resultPromise = runOcr(Buffer.from('image'));
+
+    await vi.waitFor(() => {
+      expect(proc.stdio[3].write).toHaveBeenCalledWith(
+        expect.stringContaining('"action":"run_ocr"')
+      );
+    });
+
+    emitIncomingData(proc, {
+      action: 'error',
+      message: 'OCR failed: could not read image',
+    });
+
+    await expect(resultPromise).rejects.toThrow(
+      'OCR failed: could not read image'
+    );
+    expect(proc.stdio[4].removeListener).toHaveBeenCalledTimes(1);
+    expect(mockUnlink).toHaveBeenCalledWith(tempImagePath());
+  });
+
+  it('removes the request listener exactly once when a request settles', async () => {
+    const { initPythonOcr, runOcr } = await import('./ocr');
+
+    initPythonOcr();
+    const resultPromise = runOcr(Buffer.from('image'));
+
+    await vi.waitFor(() => {
+      expect(proc.stdio[3].write).toHaveBeenCalledWith(
+        expect.stringContaining('"action":"run_ocr"')
+      );
+    });
+
+    emitIncomingData(proc, {
+      action: 'ocr_result',
+      data: { results: [], segmented_text: [] },
+    });
+
+    await expect(resultPromise).resolves.toEqual({
+      results: [],
+      segmented_text: [],
+    });
+    expect(proc.stdio[4].removeListener).toHaveBeenCalledTimes(1);
+
+    // A late payload must not settle or clean up the request a second time.
+    emitIncomingData(proc, { action: 'error', message: 'late error' });
+
+    expect(proc.stdio[4].removeListener).toHaveBeenCalledTimes(1);
   });
 });
