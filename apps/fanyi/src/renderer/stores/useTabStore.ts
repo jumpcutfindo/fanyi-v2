@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer';
 import { v4 as uuidv4 } from 'uuid';
 import { create } from 'zustand';
 
@@ -5,6 +6,9 @@ import {
   CustomScreenshotPreset,
   ScreenshotPreset,
 } from '@shared/types/screenshot';
+import { ocrWithScreenshotQueryKey } from '@renderer/features/translation/queries/getOcrWithScreenshot.query';
+import { queryClient } from '@renderer/query';
+import { bufferToObjectUrl, revokeObjectUrl } from '@renderer/utils/image.util';
 
 interface BaseTab {
   id: string;
@@ -19,21 +23,23 @@ export interface PreviewTab extends BaseTab {
 
 export interface TranslationTab extends BaseTab {
   type: 'translation';
-  screenshot: string;
+  // The bytes feed OCR and clipboard copy; the object URL is a cheap handle for
+  // <img src>. Both are created once at add time to avoid re-encoding per render.
+  screenshotUrl: string;
+  screenshotBuffer: Buffer;
   preset: ScreenshotPreset;
 }
 
 export type Tab = PreviewTab | TranslationTab;
 
+type NewTab =
+  | Omit<TranslationTab, 'id' | 'createdOn' | 'screenshotUrl'>
+  | Omit<PreviewTab, 'id' | 'createdOn'>;
+
 type TabStore = {
   tabs: Tab[];
   activeTab: Tab | null;
-  addTab: (
-    tab:
-      | Omit<TranslationTab, 'id' | 'createdOn'>
-      | Omit<PreviewTab, 'id' | 'createdOn'>,
-    options?: { setActive?: boolean }
-  ) => void;
+  addTab: (tab: NewTab, options?: { setActive?: boolean }) => void;
   removeTab: (tabId: string) => void;
   updateTab: (tab: Tab) => void;
   setActiveTab: (tabId: string) => void;
@@ -45,20 +51,51 @@ type TabStore = {
   ) => void;
 };
 
+/**
+ * Release everything a tab owns: its object URL and the cached OCR response.
+ * Object URLs live until explicitly revoked, so this must run exactly once per
+ * translation tab.
+ */
+function releaseTab(tab: Tab) {
+  if (tab.type !== 'translation') {
+    return;
+  }
+
+  revokeObjectUrl(tab.screenshotUrl);
+  queryClient.removeQueries({ queryKey: ocrWithScreenshotQueryKey(tab.id) });
+}
+
 export const useTabStore = create<TabStore>((set, get) => ({
   tabs: [],
   activeTab: null,
   addTab: (tab, opts) =>
     set((prev) => {
-      const newTab = { ...tab, id: uuidv4(), createdOn: new Date() };
+      const base = { ...tab, id: uuidv4(), createdOn: new Date() };
+      const newTab: Tab =
+        base.type === 'translation'
+          ? {
+              ...base,
+              // Create the object URL exactly once, when the tab is created,
+              // instead of on every render.
+              screenshotUrl: bufferToObjectUrl(base.screenshotBuffer),
+            }
+          : base;
 
-      const newTabs = [...prev.tabs, newTab];
-      const newActiveTab = opts?.setActive ? newTab : prev.activeTab;
+      const tabs = [...prev.tabs, newTab];
+      const activeTab = opts?.setActive ? newTab : prev.activeTab;
 
-      return { tabs: newTabs, activeTab: newActiveTab };
+      return { tabs, activeTab };
     }),
   removeTab: (tabId) =>
     set((prev) => {
+      const removedTab =
+        prev.tabs.find((tab) => tab.id === tabId) ??
+        (prev.previewTab?.id === tabId ? prev.previewTab : null);
+
+      if (removedTab) {
+        releaseTab(removedTab);
+      }
+
       const tabs = prev.tabs.filter((tab) => tab.id !== tabId);
       const previewTab = prev.previewTab?.id === tabId ? null : prev.previewTab;
 
@@ -89,6 +126,16 @@ export const useTabStore = create<TabStore>((set, get) => ({
     }),
   updateTab: (tab) =>
     set((prev) => {
+      const previousTab = prev.tabs.find((t) => t.id === tab.id);
+
+      if (
+        previousTab?.type === 'translation' &&
+        tab.type === 'translation' &&
+        previousTab.screenshotUrl !== tab.screenshotUrl
+      ) {
+        revokeObjectUrl(previousTab.screenshotUrl);
+      }
+
       const newTabs = prev.tabs.map((t) => {
         if (t.id === tab.id) {
           return tab;

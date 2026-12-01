@@ -1,11 +1,13 @@
 import { Buffer } from 'buffer';
 
-export function imageBase64ToBlob(
+const DEFAULT_IMAGE_TYPE = 'image/png';
+
+function base64ToBlob(
   base64: string,
-  contentType = 'image/png',
+  contentType: string,
   sliceSize = 512
-) {
-  const byteCharacters = atob(base64.split(',')[1]);
+): Blob {
+  const byteCharacters = atob(base64);
   const byteArrays = [];
 
   for (let offset = 0; offset < byteCharacters.length; offset += sliceSize) {
@@ -20,19 +22,42 @@ export function imageBase64ToBlob(
     byteArrays.push(byteArray);
   }
 
-  const blob = new Blob(byteArrays, { type: contentType });
-  return blob;
+  return new Blob(byteArrays, { type: contentType });
 }
 
-export function blobToImageBase64(blob: Blob): Promise<string> {
+/**
+ * Convert a `data:` URI into a Blob, keeping its MIME type. The bytes are
+ * decoded exactly once, so this is the right place to turn a captured
+ * screenshot into a Blob before creating an object URL for it.
+ */
+export function dataUriToBlob(dataUri: string): Blob {
+  const commaIndex = dataUri.indexOf(',');
+  const header = commaIndex === -1 ? '' : dataUri.slice(0, commaIndex);
+  const base64 = commaIndex === -1 ? dataUri : dataUri.slice(commaIndex + 1);
+  const contentType = /^data:([^;]+)/.exec(header)?.[1] ?? DEFAULT_IMAGE_TYPE;
+
+  return base64ToBlob(base64, contentType);
+}
+
+/** Convert raw image bytes into a Blob without going through base64. */
+export function bufferToBlob(buffer: Buffer, contentType = DEFAULT_IMAGE_TYPE) {
+  if (!buffer || buffer.length === 0) {
+    return new Blob([], { type: contentType });
+  }
+
+  return new Blob([new Uint8Array(buffer)], { type: contentType });
+}
+
+/** Read a Blob's bytes once, so they can be sent over the OCR IPC. */
+export function blobToBuffer(blob: Blob): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
     reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
+      if (reader.result instanceof ArrayBuffer) {
+        resolve(Buffer.from(reader.result));
       } else {
-        reject(new Error('Failed to convert Blob to Base64 string.'));
+        reject(new Error('Failed to read Blob as an ArrayBuffer.'));
       }
     };
 
@@ -40,9 +65,32 @@ export function blobToImageBase64(blob: Blob): Promise<string> {
       reject(new Error('FileReader failed to read the Blob.'));
     };
 
-    // Read the blob as a data URL, which is a Base64 string.
-    reader.readAsDataURL(blob);
+    reader.readAsArrayBuffer(blob);
   });
+}
+
+/**
+ * Create an object URL for a Blob. The caller owns the URL and must release
+ * it with {@link revokeObjectUrl} when it is no longer needed.
+ */
+export function blobToObjectUrl(blob: Blob): string {
+  return URL.createObjectURL(blob);
+}
+
+/**
+ * Create an object URL straight from image bytes, avoiding a retained base64
+ * copy of the screenshot.
+ */
+export function bufferToObjectUrl(
+  buffer: Buffer,
+  contentType = DEFAULT_IMAGE_TYPE
+): string {
+  return blobToObjectUrl(bufferToBlob(buffer, contentType));
+}
+
+/** Release an object URL created by {@link blobToObjectUrl}. */
+export function revokeObjectUrl(url: string): void {
+  URL.revokeObjectURL(url);
 }
 
 export function dataUriToBuffer(dataUri: string) {

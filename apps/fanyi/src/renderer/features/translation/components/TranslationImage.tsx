@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer';
 import { Files, ImageDown, Images, ImageUpscale } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -8,18 +9,20 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@renderer/components/ui/Tooltip';
-import { imageBase64ToBlob } from '@renderer/utils/image.util';
+import { bufferToBlob } from '@renderer/utils/image.util';
 
 interface TranslationImageProps {
   ocrResult: OcrResult;
-  screenshot: string;
+  screenshotUrl: string;
+  screenshotBuffer: Buffer;
   isExpanded: boolean;
   toggleExpanded: () => void;
 }
 
 export function TranslationImage({
   ocrResult,
-  screenshot,
+  screenshotUrl,
+  screenshotBuffer,
   isExpanded,
   toggleExpanded,
 }: TranslationImageProps) {
@@ -34,7 +37,7 @@ export function TranslationImage({
 
   const handleCopyImage = () => {
     const clipboardItem = new ClipboardItem({
-      'image/png': imageBase64ToBlob(screenshot),
+      'image/png': bufferToBlob(screenshotBuffer),
     });
 
     navigator.clipboard.write([clipboardItem]).then(() => {
@@ -46,7 +49,9 @@ export function TranslationImage({
     <div className="flex h-full w-full flex-col items-center justify-center bg-black/20">
       <div className="flex h-0 grow">
         <img
-          src={screenshot}
+          src={screenshotUrl}
+          loading="lazy"
+          decoding="async"
           className="max-h-full max-w-full object-scale-down"
         />
       </div>

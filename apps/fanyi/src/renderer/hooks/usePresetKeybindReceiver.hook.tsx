@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { useGetOcrStatusQuery } from '@shared/queries/getOcrStatus.query';
 import { useGetScreenshotPresets } from '@renderer/features/screenshot/queries/getScreenshotPresets.query';
 import { useTabStore } from '@renderer/stores/useTabStore';
-import { bufferToDataUri } from '@renderer/utils/image.util';
 
 export function usePresetKeybindReceiver() {
   const { data: presets } = useGetScreenshotPresets();
@@ -35,7 +34,6 @@ export function usePresetKeybindReceiver() {
       }
 
       const preset = presetsRef.current?.find((p) => p.id === presetId);
-      const screenshot = bufferToDataUri(buffer, 'image/png');
 
       // Create a new tab for translation
       addTab(
@@ -43,7 +41,7 @@ export function usePresetKeybindReceiver() {
           type: 'translation',
           title: preset.name,
           preset: preset,
-          screenshot,
+          screenshotBuffer: buffer,
         },
         { setActive: true }
       );
