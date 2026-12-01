@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { CustomScreenshotPreset } from '@shared/types/screenshot';
+import { useWindowFocus } from '@renderer/hooks/useWindowFocus.hook';
 import { bufferToDataUri } from '@renderer/utils/image.util';
 
 export function useGetScreenshotWithPreset(
   preset: CustomScreenshotPreset | null
 ) {
+  const isWindowFocused = useWindowFocus();
+
   return useQuery({
     queryKey: ['screenshot-with-preset', preset],
-    refetchInterval: 1000,
+    refetchInterval: () => (isWindowFocused ? 1000 : false),
     queryFn: async () => {
       const buffer = await window.api.getScreenshotWithPreset(preset);
       return bufferToDataUri(buffer, 'image/png');
