@@ -1,8 +1,16 @@
+import { Loader2 } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+
 import { Navbar } from '@renderer/components/Navbar';
 import { Titlebar } from '@renderer/components/Titlebar';
-import { DictionaryPage } from '@renderer/pages/DictionaryPage';
 import { ScreenshotPage } from '@renderer/pages/ScreenshotPage';
 import { useNavbarStore } from '@renderer/stores/useNavbarStore';
+
+const DictionaryPage = lazy(() =>
+  import('@renderer/pages/DictionaryPage').then((module) => ({
+    default: module.DictionaryPage,
+  }))
+);
 
 function App() {
   const { navbarState } = useNavbarStore();
@@ -12,7 +20,17 @@ function App() {
       case 'screenshot':
         return <ScreenshotPage />;
       case 'dictionaries':
-        return <DictionaryPage />;
+        return (
+          <Suspense
+            fallback={
+              <div className="flex w-full items-center justify-center">
+                <Loader2 className="animate-spin" />
+              </div>
+            }
+          >
+            <DictionaryPage />
+          </Suspense>
+        );
     }
   };
 

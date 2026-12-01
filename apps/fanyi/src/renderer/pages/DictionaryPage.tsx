@@ -1,5 +1,5 @@
 import { ArrowLeft, Plus, SquarePen, Trash } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { DictionaryEntry } from '@shared/types/dictionary';
@@ -22,12 +22,17 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@renderer/components/ui/Tooltip';
-import { DictionaryEntryDialog } from '@renderer/features/dictionary/components/DictionaryEntryDialog';
 import { DictionaryEntryList } from '@renderer/features/dictionary/components/DictionaryEntryList';
 import { DictionaryFormDialog } from '@renderer/features/dictionary/components/DictionaryFormDialog';
 import { DictionaryManager } from '@renderer/features/dictionary/components/DictionaryManager';
 import { useDeleteDictionaryMutation } from '@renderer/features/dictionary/queries/deleteDictionary.mutation';
 import { useDictionariesStore } from '@renderer/stores/useDictionariesStore';
+
+const DictionaryEntryDialog = lazy(() =>
+  import('@renderer/features/dictionary/components/DictionaryEntryDialog').then(
+    (module) => ({ default: module.DictionaryEntryDialog })
+  )
+);
 
 export function DictionaryPage() {
   const { selectedDictionary, setSelectedDictionary } = useDictionariesStore();
@@ -35,6 +40,9 @@ export function DictionaryPage() {
   const { mutate: deleteDictionary } = useDeleteDictionaryMutation();
 
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+
+  // The entry dialog chunk (and opencc) is only fetched after its first open.
+  const [hasOpenedEntryDialog, setHasOpenedEntryDialog] = useState(false);
 
   const [entryDialogState, setEntryDialogState] = useState<{
     isOpen: boolean;
@@ -72,6 +80,12 @@ export function DictionaryPage() {
       document.removeEventListener('keydown', handleEscape);
     };
   }, [setSelectedDictionary]);
+
+  useEffect(() => {
+    if (entryDialogState.isOpen) {
+      setHasOpenedEntryDialog(true);
+    }
+  }, [entryDialogState.isOpen]);
 
   return (
     <>
@@ -187,18 +201,22 @@ export function DictionaryPage() {
         />
       </div>
 
-      <DictionaryEntryDialog
-        isOpen={entryDialogState.isOpen}
-        setIsOpen={(isOpen) => {
-          setEntryDialogState((prev) => ({
-            ...prev,
-            isOpen,
-          }));
-        }}
-        mode={entryDialogState.mode}
-        dictionaryId={selectedDictionary?.id ?? ''}
-        entry={entryDialogState.entry}
-      />
+      {hasOpenedEntryDialog ? (
+        <Suspense fallback={null}>
+          <DictionaryEntryDialog
+            isOpen={entryDialogState.isOpen}
+            setIsOpen={(isOpen) => {
+              setEntryDialogState((prev) => ({
+                ...prev,
+                isOpen,
+              }));
+            }}
+            mode={entryDialogState.mode}
+            dictionaryId={selectedDictionary?.id ?? ''}
+            entry={entryDialogState.entry}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }
