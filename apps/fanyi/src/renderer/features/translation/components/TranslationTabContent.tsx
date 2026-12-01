@@ -8,38 +8,65 @@ import {
 } from 'react-resizable-panels';
 import { TranslationImage } from './TranslationImage';
 
+import { Button } from '@renderer/components/ui/Button';
 import { TranslationList } from '@renderer/features/translation/components/TranslationList';
 import { useGetOcrWithScreenshotQuery } from '@renderer/features/translation/queries/getOcrWithScreenshot.query';
 import { cn } from '@renderer/lib/utils';
 import { TranslationTab } from '@renderer/stores/useTabStore';
-import { dataUriToBuffer } from '@renderer/utils/image.util';
 
 interface TranslationTabContentProps {
   tab: TranslationTab;
 }
 
 export function TranslationTabContent({ tab }: TranslationTabContentProps) {
-  const { id, screenshot } = tab;
+  const { id, screenshotUrl, screenshotBuffer } = tab;
 
   const translationListRef = useRef<ImperativePanelHandle>(null);
 
   const [isImageExpanded, setIsImageExpanded] = useState(false);
 
-  const { data: ocrResponse, isPending: isOcrTextPending } =
-    useGetOcrWithScreenshotQuery(id, dataUriToBuffer(screenshot));
+  // `screenshotBuffer` is created once when the tab is added, so the OCR call
+  // reuses the same bytes across renders instead of decoding a data URI.
+  const {
+    data: ocrResponse,
+    isPending: isOcrTextPending,
+    isError: isOcrError,
+    refetch: refetchOcr,
+  } = useGetOcrWithScreenshotQuery(id, screenshotBuffer);
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
       {isOcrTextPending ? (
         <div className="flex flex-col items-center gap-8">
           <img
-            src={screenshot}
+            src={screenshotUrl}
+            loading="lazy"
+            decoding="async"
             className={cn(
               'max-h-120 w-full bg-black/20 object-scale-down lg:max-h-180'
             )}
           />
           <Loader2Icon className="animate-spin" />
           <span>Reading and translating image...</span>
+        </div>
+      ) : isOcrError || !ocrResponse ? (
+        <div className="flex flex-col items-center gap-4 p-8 text-center">
+          <img
+            src={screenshotUrl}
+            loading="lazy"
+            decoding="async"
+            className={cn(
+              'max-h-120 w-full bg-black/20 object-scale-down lg:max-h-180'
+            )}
+          />
+          <span className="text-destructive">Failed to read the image.</span>
+          <Button
+            variant="secondary"
+            type="button"
+            onClick={() => refetchOcr()}
+          >
+            Retry OCR
+          </Button>
         </div>
       ) : (
         <PanelGroup
@@ -50,7 +77,8 @@ export function TranslationTabContent({ tab }: TranslationTabContentProps) {
           <Panel defaultValue={25}>
             <TranslationImage
               ocrResult={ocrResponse.ocrResult}
-              screenshot={screenshot}
+              screenshotUrl={screenshotUrl}
+              screenshotBuffer={screenshotBuffer}
               isExpanded={isImageExpanded}
               toggleExpanded={() => {
                 if (!translationListRef.current) {

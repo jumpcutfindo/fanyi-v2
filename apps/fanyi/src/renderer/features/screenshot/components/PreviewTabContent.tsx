@@ -12,6 +12,7 @@ import { useGetScreenshotWithPreset } from '@renderer/features/screenshot/querie
 import { cn } from '@renderer/lib/utils';
 import { useScreenshotStore } from '@renderer/stores/useScreenshotStore';
 import { PreviewTab, useTabStore } from '@renderer/stores/useTabStore';
+import { dataUriToBuffer } from '@renderer/utils/image.util';
 
 interface PreviewTabContentProps {
   tab: PreviewTab;
@@ -49,6 +50,8 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
         {!isScreenshotPending ? (
           <img
             src={screenshot}
+            loading="lazy"
+            decoding="async"
             className={cn('w-full bg-black/20 object-scale-down')}
           />
         ) : (
@@ -91,7 +94,9 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
                         type: 'translation',
                         title: preset.name,
                         preset: preset,
-                        screenshot,
+                        // Decode once, in the click handler, rather than on
+                        // every render inside the tab.
+                        screenshotBuffer: dataUriToBuffer(screenshot),
                       },
                       { setActive: true }
                     );

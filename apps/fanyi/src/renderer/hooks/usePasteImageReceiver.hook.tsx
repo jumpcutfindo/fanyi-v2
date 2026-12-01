@@ -1,9 +1,10 @@
+import { Buffer } from 'buffer';
 import { useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 
 import { useScreenshotStore } from '@renderer/stores/useScreenshotStore';
 import { useTabStore } from '@renderer/stores/useTabStore';
-import { blobToImageBase64 } from '@renderer/utils/image.util';
+import { blobToBuffer } from '@renderer/utils/image.util';
 
 export function usePasteImageReceiver() {
   const addTab = useTabStore((state) => state.addTab);
@@ -12,7 +13,7 @@ export function usePasteImageReceiver() {
   const canProcess = () => sidebarState.state !== 'editor';
 
   const addImageTab = (
-    base64Image: string,
+    screenshotBuffer: Buffer,
     title: string = 'Pasted Screenshot'
   ) => {
     addTab(
@@ -25,7 +26,7 @@ export function usePasteImageReceiver() {
           name: title,
           description: new Date().toLocaleString(),
         },
-        screenshot: base64Image,
+        screenshotBuffer,
       },
       { setActive: true }
     );
@@ -44,9 +45,9 @@ export function usePasteImageReceiver() {
         for (const clipboardItem of clipboardItems) {
           if (clipboardItem.types.includes('image/png')) {
             const blob = await clipboardItem.getType('image/png');
-            const screenshot = await blobToImageBase64(blob);
+            const screenshotBuffer = await blobToBuffer(blob);
 
-            addImageTab(screenshot, 'Pasted Screenshot');
+            addImageTab(screenshotBuffer, 'Pasted Screenshot');
           }
         }
       } catch (error) {
@@ -55,23 +56,23 @@ export function usePasteImageReceiver() {
     }
   };
 
-  const handleDrop = (event: DragEvent) => {
+  const handleDrop = async (event: DragEvent) => {
     event.preventDefault();
 
-    if (canProcess() && event.dataTransfer?.files) {
+    if (!canProcess() || !event.dataTransfer?.files) {
+      return;
+    }
+
+    try {
       for (const file of Array.from(event.dataTransfer.files)) {
         if (file.type.startsWith('image/')) {
-          const reader = new FileReader();
+          const screenshotBuffer = await blobToBuffer(file);
 
-          reader.onload = (e) => {
-            if (e.target?.result) {
-              const base64Image = e.target.result as string;
-              addImageTab(base64Image, file.name);
-            }
-          };
-          reader.readAsDataURL(file);
+          addImageTab(screenshotBuffer, file.name);
         }
       }
+    } catch (error) {
+      console.error('Failed to read dropped image: ', error);
     }
   };
 
