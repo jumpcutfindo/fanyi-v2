@@ -2,6 +2,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow } from 'electron';
 
+// Keep this side-effect import first among the app modules: it must set the dev
+// userData path before `electron-store` is constructed at import time.
+import './utils/dev-user-data';
+
 import { registerIpcHandlers } from '@main/ipc';
 import {
   initDefaultDictionary,
