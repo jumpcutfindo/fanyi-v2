@@ -3,9 +3,30 @@
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import electron from 'vite-plugin-electron/simple';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
+
+/**
+ * React DevTools connects to this port when the renderer runs in development.
+ * Keep the script out of production builds so the packaged app never makes a
+ * request to localhost.
+ */
+function reactDevtoolsPlugin(): Plugin {
+  return {
+    name: 'inject-react-devtools',
+    apply: 'serve',
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'script',
+          attrs: { src: 'http://localhost:8097' },
+          injectTo: 'head',
+        },
+      ];
+    },
+  };
+}
 
 /**
  * For electron applications, need to define aliases in all Vite instances
@@ -22,6 +43,7 @@ export default defineConfig({
   plugins: [
     nodePolyfills(),
     react(),
+    reactDevtoolsPlugin(),
     tailwindcss(),
     electron({
       main: {
