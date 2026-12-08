@@ -30,6 +30,7 @@
     "typecheck:py": "pnpm --filter python-ocr typecheck:py",
     "test": "concurrently --kill-others-on-fail \"pnpm --filter fanyi test:ci\" \"pnpm --filter python-ocr test\"",
     "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck:node && pnpm run typecheck:py && pnpm run build:app && pnpm run test",
+    "check:rust": "cargo fmt --manifest-path apps/fanyi/src-tauri/Cargo.toml --check && cargo clippy --manifest-path apps/fanyi/src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path apps/fanyi/src-tauri/Cargo.toml",
     "fix": "pnpm --filter fanyi fix && pnpm --filter python-ocr fix"
   },
   "devDependencies": {
