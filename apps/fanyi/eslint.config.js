@@ -104,6 +104,7 @@ export default defineConfig([
     '**/node_modules',
     '**/*.js',
     '**/*.cjs',
+    '**/*.mjs',
     '**/*.config.ts',
   ]),
   {
