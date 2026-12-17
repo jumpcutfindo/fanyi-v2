@@ -41,7 +41,8 @@ headers.
 - **Rust** (`apps/fanyi/src-tauri`): `pnpm check:rust` runs `cargo fmt --check`,
   `cargo clippy --all-targets -- -D warnings`, and `cargo test`. Unit tests are
   inline in `src/lib.rs` and cover the scaffold's preference defaults and OCR
-  status contract.
+  status contract. Follow the vendored Rust skills for Rust tests and ports
+  ([../rust/README.md](../rust/README.md)).
 
 ## What `pnpm check` covers
 

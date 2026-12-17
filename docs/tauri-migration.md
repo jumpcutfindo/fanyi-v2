@@ -74,6 +74,8 @@ transport moves to stdin/stdout with a sentinel and loopback-TCP fallback; see
 
 ## Conventions for future slices
 
+- Rust slices follow [rust/README.md](./rust/README.md) and the vendored
+  BeautifulRust skills (`rust-best-practices`, `rust-review`, `rust-port`).
 - Add Rust modules under `apps/fanyi/src-tauri/src/` by feature (for example
   `commands/`, `services/`), keep Tauri command names global and explicit, and
   register them in one `generate_handler!` call.

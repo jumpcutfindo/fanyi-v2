@@ -14,6 +14,10 @@ Durable notes for working on Fanyi. Start here when you need detail that
 | You are touching the Python OCR sidecar, its protocol, lifecycle, or build | [ocr.md](./ocr.md) |
 | You are touching CEDICT, pinyin, fuzzy search, local dictionaries, or `entry_change` | [dictionary.md](./dictionary.md) |
 | You are working on the Tauri 2 scaffold or planning a Stage 2 migration slice | [tauri-migration.md](./tauri-migration.md) |
+| You are writing, reviewing, or porting Rust (skills and rules) | [rust/README.md](./rust/README.md) |
+| You need the BeautifulRust skill for writing/changing Rust | [rust/skills/rust-best-practices/SKILL.md](./rust/skills/rust-best-practices/SKILL.md) |
+| You need the BeautifulRust skill for reviewing Rust | [rust/skills/rust-review/SKILL.md](./rust/skills/rust-review/SKILL.md) |
+| You need the BeautifulRust skill for porting code to Rust | [rust/skills/rust-port/SKILL.md](./rust/skills/rust-port/SKILL.md) |
 | You want the decision record for the Tauri host | [adr/0001-tauri-host.md](./adr/0001-tauri-host.md) |
 | You want the decision record for the OCR transport plan | [adr/0002-ocr-transport.md](./adr/0002-ocr-transport.md) |
 | You want the decision record for porting dictionaries to Rust | [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md) |

@@ -30,6 +30,7 @@ Start at [docs/README.md](docs/README.md) for the full index.
 | Python OCR sidecar, fd protocol, lifecycle, temp cleanup | [docs/ocr.md](docs/ocr.md) |
 | CEDICT, pinyin, Fuse search, local JSON dictionaries | [docs/dictionary.md](docs/dictionary.md) |
 | Tauri 2 scaffold status, Electron-to-Tauri mapping, slice rules | [docs/tauri-migration.md](docs/tauri-migration.md) |
+| Writing, reviewing, or porting Rust | [docs/rust/README.md](docs/rust/README.md) |
 | Decision records | [ADRs](docs/README.md) |
 
 ## Validation gate
@@ -55,6 +56,12 @@ the golden testing rules at
 [docs/testing/e2e-testing-best-practices.md](docs/testing/e2e-testing-best-practices.md)
 for system-wide end-to-end tests that span multiple processes. Cite the
 violated rule number when reviewing tests.
+
+**Rust agent rules:** anyone writing, reviewing, or porting Rust code must
+follow the vendored BeautifulRust skills at `docs/rust/skills` —
+`rust-best-practices` for writing or changing Rust, `rust-review` for reviews,
+and `rust-port` for ports. Start at [docs/rust/README.md](docs/rust/README.md);
+keep the project gates (`pnpm check:rust`) and repo rules where they differ.
 
 ## Safety and repository rules
 
