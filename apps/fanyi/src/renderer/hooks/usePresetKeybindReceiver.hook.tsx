@@ -1,4 +1,4 @@
-import { IpcRendererEvent } from 'electron';
+import type { IpcRendererEvent } from 'electron';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 
@@ -23,6 +23,12 @@ export function usePresetKeybindReceiver() {
 
   // Setup listener to handle events triggered by keybind presses
   useEffect(() => {
+    // The preset trigger is not ported to Tauri yet. Electron exposes
+    // `window.ipcRenderer`; the Tauri host intentionally does not.
+    if (!window.ipcRenderer) {
+      return;
+    }
+
     // Define the listener function to be used for both 'on' and 'removeListener'
     const handleScreenshotEvent = (
       _event: IpcRendererEvent,

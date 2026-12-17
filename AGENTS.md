@@ -14,6 +14,11 @@ English. It is a pnpm monorepo with two apps:
   - `src/shared` — types and query helpers used by both main and renderer.
 - `apps/python-ocr` — Python 3.11 OCR subprocess (`PaddleOCR` + `jieba`),
   managed with `uv` and packaged with PyInstaller into `fanyi_ocr`.
+- `apps/fanyi/src-tauri` — Tauri 2 scaffold hosted beside Electron during the
+  Stage 2 strangler migration. It points at the same React renderer through
+  `vite.tauri.config.ts` (renderer only, no Electron plugins or Node
+  polyfills) and installs a Tauri-backed `window.api` facade from
+  `src/renderer/lib/tauri-api.ts`. Electron remains the shippable host.
 
 The Electron main process spawns the packaged OCR executable and talks to it
 over extra stdio pipes (fds 3/4, logs on 5) using newline-delimited JSON.
@@ -62,6 +67,12 @@ that validates a change; `pnpm fix` is the only one that rewrites files.
   `tsconfig.node.json` (`tsc -p tsconfig.node.json --noEmit`).
 - `pnpm typecheck:py` — run pyright (basic mode) over `apps/python-ocr`.
 - `pnpm test` — Vitest (`fanyi`) and pytest (`python-ocr`) together.
+- `pnpm check:rust` — Rust gate for `apps/fanyi/src-tauri`: `cargo fmt
+  --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test`.
+- `pnpm --filter fanyi dev:tauri` — start the renderer-only Vite dev server on
+  port 1420 for `tauri dev`.
+- `pnpm --filter fanyi build:tauri` — type-check and build the renderer into
+  `dist` with the Tauri Vite config.
 - `pnpm --filter fanyi test` — Vitest in watch mode; `test:ci` for one run.
 - `uv sync` in `apps/python-ocr` — install/refresh Python dependencies.
 
@@ -143,6 +154,12 @@ the `python` job has no node deps. `python` takes its version from
   Windows-oriented; on macOS/Linux build explicitly with
   `pnpm --filter python-ocr build`.
 - Dev user data may be written under `apps/fanyi/data`; don't commit it.
+- The Tauri scaffold keeps native window decorations and does not port
+  preferences, presets, screenshots, dictionaries, keybinds, or OCR yet. The
+  facade only implements the startup commands; every other method rejects with
+  "not ported to Tauri yet" (array-returning methods return `[]`).
+- Rust CI is a separate `rust` job in `.github/workflows/main.yml` and uses a
+  pinned toolchain (`1.94.0`) plus the Linux Tauri system libraries.
 - Avoid running `pnpm build` casually — it packages the app via
   electron-builder and is slow.
 

@@ -7,7 +7,10 @@ import ReactDOM from 'react-dom/client';
 import { Toaster } from 'sonner';
 
 import App from '@renderer/App';
+import { installTauriApi } from '@renderer/lib/tauri-api';
 import { queryClient } from '@renderer/query';
+
+installTauriApi();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
