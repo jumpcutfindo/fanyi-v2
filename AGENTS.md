@@ -58,10 +58,11 @@ for system-wide end-to-end tests that span multiple processes. Cite the
 violated rule number when reviewing tests.
 
 **Rust agent rules:** anyone writing, reviewing, or porting Rust code must
-follow the vendored BeautifulRust skills at `docs/rust/skills` —
-`rust-best-practices` for writing or changing Rust, `rust-review` for reviews,
-and `rust-port` for ports. Start at [docs/rust/README.md](docs/rust/README.md);
-keep the project gates (`pnpm check:rust`) and repo rules where they differ.
+follow the vendored BeautifulRust skills at `.agents/skills` — the skill IDs
+are `rust-best-practices` (writing/changes), `rust-review` (reviews), and
+`rust-port` (ports), auto-discovered by Agent Skills-compatible agents. Start
+at [docs/rust/README.md](docs/rust/README.md); keep the project gates
+(`pnpm check:rust`) and repo rules where they differ.
 
 ## Safety and repository rules
 
