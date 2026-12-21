@@ -23,15 +23,11 @@ Start at [docs/README.md](docs/README.md) for the full index.
 
 | Topic | Document |
 | --- | --- |
-| Process layout, IPC flow, services, dev vs prod paths | [docs/architecture.md](docs/architecture.md) |
-| Toolchain, setup, all commands, code conventions, gotchas | [docs/development.md](docs/development.md) |
-| Vitest, pytest, Rust tests, CI jobs, manual package checks | [docs/testing/README.md](docs/testing/README.md) |
-| Electron packaging, asar, NSIS, resources, CEDICT, OCR exe | [docs/packaging.md](docs/packaging.md) |
-| Python OCR sidecar, fd protocol, lifecycle, temp cleanup | [docs/ocr.md](docs/ocr.md) |
-| CEDICT, pinyin, Fuse search, local JSON dictionaries | [docs/dictionary.md](docs/dictionary.md) |
-| Tauri 2 scaffold status, Electron-to-Tauri mapping, slice rules | [docs/tauri-migration.md](docs/tauri-migration.md) |
+| Setup, main commands, code conventions, gotchas | [docs/development.md](docs/development.md) |
+| Testing rules and manual package verification | [docs/testing/README.md](docs/testing/README.md) |
+| Tauri migration conventions for future slices | [docs/tauri-migration.md](docs/tauri-migration.md) |
 | Writing, reviewing, or porting Rust | [docs/rust/README.md](docs/rust/README.md) |
-| Decision records | [ADRs](docs/README.md) |
+| Decision records | [docs/README.md](docs/README.md) |
 
 ## Validation gate
 
@@ -45,9 +41,9 @@ Start at [docs/README.md](docs/README.md) for the full index.
 4. State which checks you ran and their results. If a check could not run, say
    why instead of claiming success.
 
-Details on what the gate covers and what needs manual verification are in
-[docs/testing/README.md](docs/testing/README.md). The full command list is in
-[docs/development.md](docs/development.md).
+Testing rules and manual verification procedures are in
+[docs/testing/README.md](docs/testing/README.md); setup, main commands, and
+conventions are in [docs/development.md](docs/development.md).
 
 **Testing rules for agents:** anyone writing or reviewing tests must follow
 the golden testing rules at
@@ -84,10 +80,13 @@ at [docs/rust/README.md](docs/rust/README.md); keep the project gates
 
 ## Documentation maintenance
 
-- Docs in `docs/` own the detail; keep `AGENTS.md` short and link to the owning
-  doc instead of repeating it.
-- A behavior-changing PR must update the owning doc (architecture, development,
-  testing, packaging, OCR, dictionary, or Tauri migration) in the same change.
+- Docs hold durable context the code cannot show: decisions and reasoning,
+  procedures automation does not cover, conventions, attribution, and the
+  entry-point map. Implementation detail lives in code and configs; a doc that
+  restates it should be trimmed.
+- Keep `AGENTS.md` short and link to the owning doc instead of repeating it.
+- A behavior-changing PR must update the owning doc (development, testing,
+  Tauri migration, or Rust) or code/config in the same change.
 - Keep links relative to the file's location and use LF Markdown with no
   frontmatter.
 
