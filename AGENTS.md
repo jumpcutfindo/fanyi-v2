@@ -17,17 +17,8 @@ English. It is a pnpm monorepo with two apps:
   main process over extra stdio pipes (fds 3/4, logs on 5) using
   newline-delimited JSON.
 
-## Read this when...
-
-Start at [docs/README.md](docs/README.md) for the full index.
-
-| Topic | Document |
-| --- | --- |
-| Setup, main commands, code conventions, gotchas | [docs/development.md](docs/development.md) |
-| Testing rules and manual package verification | [docs/testing/README.md](docs/testing/README.md) |
-| Tauri migration conventions for future slices | [docs/tauri-migration.md](docs/tauri-migration.md) |
-| Writing, reviewing, or porting Rust | [docs/rust/README.md](docs/rust/README.md) |
-| Decision records | [docs/README.md](docs/README.md) |
+Start at [docs/README.md](docs/README.md) for the map of docs; the rules below
+are the non-negotiables.
 
 ## Validation gate
 
