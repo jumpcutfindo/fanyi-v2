@@ -2,7 +2,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::Emitter;
+use tauri::{Emitter, Manager, RunEvent};
+use tauri_plugin_opener::OpenerExt;
+use url::Url;
 
 static OCR_UNAVAILABLE: AtomicBool = AtomicBool::new(false);
 
@@ -11,6 +13,21 @@ static OCR_UNAVAILABLE: AtomicBool = AtomicBool::new(false);
 struct UserPreferences {
     is_dark_mode: bool,
     is_wrap_tabs: bool,
+}
+
+/// Ensures the asynchronous quit cleanup starts at most once.
+#[derive(Debug, Default)]
+struct ExitGuard {
+    started: AtomicBool,
+}
+
+impl ExitGuard {
+    /// Returns `true` only for the first exit request.
+    fn try_begin(&self) -> bool {
+        self.started
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    }
 }
 
 fn default_preferences() -> UserPreferences {
@@ -46,6 +63,27 @@ fn get_system_os() -> &'static str {
     std::env::consts::OS
 }
 
+/// Accepts only absolute `http` and `https` URLs; everything else is rejected
+/// before it reaches the OS opener.
+fn validate_external_url(url: &str) -> Result<(), String> {
+    let parsed = Url::parse(url).map_err(|error| format!("invalid external URL: {error}"))?;
+
+    match parsed.scheme() {
+        "http" | "https" => Ok(()),
+        scheme => Err(format!(
+            "unsupported URL scheme `{scheme}`: only http and https URLs are allowed"
+        )),
+    }
+}
+
+#[tauri::command]
+fn open_external_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    validate_external_url(&url)?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|error| format!("failed to open external URL: {error}"))
+}
+
 #[tauri::command]
 fn get_preferences() -> UserPreferences {
     default_preferences()
@@ -67,12 +105,33 @@ fn get_ocr_status() -> &'static str {
     current_ocr_status(OCR_UNAVAILABLE.load(Ordering::Relaxed))
 }
 
+/// Shutdown seam for services that must finish before the process exits.
+///
+/// S2-6 joins the OCR supervisor shutdown here; until then the quit path is
+/// exercised without faking service cleanup.
+async fn cleanup_before_exit() {}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let exit_guard = ExitGuard::default();
+
+    let app = tauri::Builder::default()
+        // Must be registered before every other plugin so a second instance is
+        // detected before the rest of the app's plugins run.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                if window.is_minimized().unwrap_or(false) {
+                    let _ = window.unminimize();
+                }
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             get_app_version,
             get_system_os,
+            open_external_link,
             get_preferences,
             set_preference,
             get_screenshot_presets,
@@ -93,16 +152,82 @@ pub fn run() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(move |app, event| {
+        if let RunEvent::ExitRequested { api, .. } = event {
+            if exit_guard.try_begin() {
+                // Defer the exit until async cleanup has run. The exit requested
+                // after cleanup sees the guard and proceeds normally.
+                api.prevent_exit();
+
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    cleanup_before_exit().await;
+                    handle.exit(0);
+                });
+            }
+        }
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
         current_ocr_status, default_preferences, initial_ocr_status, startup_ocr_event_status,
-        UserPreferences,
+        validate_external_url, ExitGuard, UserPreferences,
     };
+
+    #[test]
+    fn exit_guard_allows_cleanup_to_start_only_once() {
+        let guard = ExitGuard::default();
+
+        let first_request = guard.try_begin();
+        let second_request = guard.try_begin();
+
+        assert!(first_request);
+        assert!(!second_request);
+    }
+
+    #[test]
+    fn external_url_validation_accepts_http_and_https() {
+        let https_url = "https://example.com/path?q=1";
+        let http_url = "http://example.com";
+
+        let https_result = validate_external_url(https_url);
+        let http_result = validate_external_url(http_url);
+
+        assert_eq!(https_result, Ok(()));
+        assert_eq!(http_result, Ok(()));
+    }
+
+    #[test]
+    fn external_url_validation_rejects_other_schemes() {
+        let file_url = "file:///C:/Windows/System32/cmd.exe";
+        let script_url = "javascript:alert(1)";
+
+        let file_error = validate_external_url(file_url).expect_err("file URL should be rejected");
+        let script_error =
+            validate_external_url(script_url).expect_err("javascript URL should be rejected");
+
+        assert!(file_error.contains("unsupported URL scheme `file`"));
+        assert!(script_error.contains("unsupported URL scheme `javascript`"));
+    }
+
+    #[test]
+    fn external_url_validation_rejects_malformed_and_hostless_urls() {
+        let malformed = "not a url";
+        let hostless = "http://";
+
+        let malformed_error =
+            validate_external_url(malformed).expect_err("malformed URL should be rejected");
+        let hostless_error =
+            validate_external_url(hostless).expect_err("hostless URL should be rejected");
+
+        assert!(malformed_error.starts_with("invalid external URL"));
+        assert!(hostless_error.starts_with("invalid external URL"));
+    }
 
     #[test]
     fn preferences_start_with_expected_defaults() {

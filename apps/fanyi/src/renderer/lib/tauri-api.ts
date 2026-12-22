@@ -75,7 +75,7 @@ export function createTauriApi(): Window['api'] {
     deleteDictionary: () => notPorted('deleteDictionary'),
     updateDictionary: () => notPorted('updateDictionary'),
 
-    openExternalLink: () => notPorted('openExternalLink'),
+    openExternalLink: (url) => invoke<void>('open_external_link', { url }),
   };
 }
 
