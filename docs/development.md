@@ -1,0 +1,66 @@
+# Development
+
+## Setup
+
+Toolchain versions are pinned in `.nvmrc`, `packageManager` in `package.json`,
+`apps/python-ocr/.python-version`, and the Rust job in
+`.github/workflows/main.yml` (see also `apps/python-ocr/pyproject.toml`).
+
+1. Install `uv`, then run `pnpm install` — the install triggers `python-ocr`'s
+   `uv sync --frozen` lifecycle.
+2. `pnpm build:ocr` — build the packaged OCR executable used by the app.
+3. `pnpm dev` — start Electron + Vite (builds OCR conditionally first).
+
+`uv sync` in `apps/python-ocr` installs/refreshes Python dependencies directly.
+
+### Gotchas
+
+- `apps/python-ocr`'s `build:conditional` uses Windows `findstr`; on
+  macOS/Linux build explicitly with `pnpm --filter python-ocr build`.
+- CI installs with `--frozen-lockfile`, so commit lockfile changes
+  (`pnpm-lock.yaml`, `apps/python-ocr/uv.lock`, `Cargo.lock`) and never
+  hand-edit them.
+- `pnpm-workspace.yaml` approves dependency install scripts and documents the
+  lockfile settings; read its comments before changing it.
+- Dev user data may be written under `apps/fanyi/data` by the Python dev
+  script; don't commit it. Electron dev runs use an isolated dev user-data
+  directory, separate from production (see `src/main/utils/dev-user-data.ts`).
+
+## Main commands
+
+Run from the repository root. The full script list lives in `package.json` and
+`apps/fanyi/package.json`.
+
+- `pnpm install` — install all workspaces.
+- `pnpm dev` — build OCR if needed, then start Electron + Vite.
+- `pnpm check` — full validation gate; never modifies files and must leave a
+  clean tree.
+- `pnpm fix` — apply mechanical lint/format fixes; re-run `pnpm check` after.
+- `pnpm check:rust` — Rust gate (`fmt`, `clippy -D warnings`, `test`) for
+  `apps/fanyi/src-tauri`.
+- `pnpm build` — build OCR and package the Electron app; slow, avoid casually.
+
+## Conventions — TypeScript / React
+
+- ESLint forbids importing `renderer` from `main` and vice versa. Put anything
+  both sides need in `src/shared` (types, zod schemas, shared query hooks).
+- Add IPC end to end: handler in `src/main/ipc.ts`, typed wrapper on
+  `window.api` in `src/main/preload.ts`, shared types in `src/shared/types/*`,
+  and a React Query hook for the renderer.
+- Data fetching uses TanStack Query with one hook per file under
+  `src/renderer/features/<feature>/queries/` (`*.query.ts` / `*.mutation.ts`).
+- Client state uses Zustand stores in `src/renderer/stores/useXStore.ts`.
+  Hooks use the `*.hook.tsx` suffix; utilities use `*.util.ts`; unit tests are
+  colocated as `*.test.ts` / `*.test.tsx`.
+- UI primitives live in `src/renderer/components/ui` (shadcn); prefer them
+  over new one-off components. Feature components live beside their feature.
+- TypeScript is strict. Avoid `any`; existing tests use it behind an
+  eslint-disable comment.
+
+## Conventions — Python
+
+- TypedDict payloads live in `apps/python-ocr/app/types.py`; keep IPC message
+  shapes in sync with `src/shared/types/ocr.ts`.
+- Package-internal imports are relative (`from .types import ...`).
+- `apps/python-ocr/README.md` still mentions `easyocr`; the current engine is
+  PaddleOCR — trust the code and `pyproject.toml` over that README.

@@ -1,0 +1,30 @@
+# Tauri migration (Stage 2)
+
+Stage 2 is a strangler migration from Electron to Tauri 2 while keeping the
+React renderer and the Python OCR sidecar. Electron remains the shippable host
+until the cutover slice. Decisions are recorded in
+[adr/0001-tauri-host.md](./adr/0001-tauri-host.md); the planned OCR transport
+and dictionary port are in [adr/0002-ocr-transport.md](./adr/0002-ocr-transport.md)
+and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
+
+## Conventions for future slices
+
+- Rust slices follow [rust/README.md](./rust/README.md) and the vendored
+  BeautifulRust skills (`rust-best-practices`, `rust-review`, `rust-port`).
+- Keep privileged work (spawn, filesystem, shortcuts, store writes) in Rust; do
+  not add `shell:*`, `fs:*`, `store:*`, or `global-shortcut:*` capability
+  permissions to the frontend. Keep capabilities minimal and per-window, and
+  validate command arguments in Rust.
+- Events are JSON-only. Return binary payloads (screenshots) via raw
+  `tauri::ipc::Response` / request body or short-lived token handoff, never
+  event payloads or base64.
+- Keep compatibility with Electron data and identifiers (`fanyi`,
+  `preferences.json`/`presets.json` with `schemaVersion`, and local
+  dictionaries under `<app_data_dir>/dictionaries`). Dev must not touch
+  production data.
+- Renderer-only changes for the Tauri host go through `vite.tauri.config.ts`
+  and the facade in `src/renderer/lib/tauri-api.ts`; leave the Electron Vite
+  config and preload intact until cutover.
+- Every Rust slice must pass `pnpm check:rust`; keep `Cargo.lock` committed and
+  the Rust CI job green. Adding `externalBin` will require deciding how CI
+  provides or stubs the sidecar binary.

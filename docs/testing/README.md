@@ -1,0 +1,42 @@
+# Testing and validation
+
+This page covers testing rules and the verification procedures that automation
+does not. Validation gates, commands, and CI definitions live in `package.json`,
+the app package manifests, and `.github/workflows/main.yml`; this page does not
+duplicate them.
+
+## Testing rules for AI
+
+These rules are vendored unmodified from
+[goldbergyoni/golden-testing-rules-for-ai](https://github.com/goldbergyoni/golden-testing-rules-for-ai)
+at pinned commit `c47c8d051fb65d67e83e09f61c7e28d25cb587fa` (MIT License,
+Copyright (c) 2024 Yoni Goldberg; see
+[LICENSE-golden-testing-rules.md](./LICENSE-golden-testing-rules.md)). Follow
+them whenever you write or review tests:
+
+- **Unit, integration, component, API, and service tests** (including our
+  Vitest and pytest tests with mocked Electron/Python collaborators):
+  [golden-testing-rules.md](./golden-testing-rules.md). When you find a
+  violation, cite the violated rule number.
+- **System-wide end-to-end tests** that span multiple processes and do not
+  mock the backend: [e2e-testing-best-practices.md](./e2e-testing-best-practices.md).
+  Do not apply the E2E rules to unit/component tests with mocked backends.
+
+The vendored files are not repo-specific; they apply on top of the repo's
+testing setup. The only intentional formatting additions are the attribution
+headers.
+
+## Manual package verification
+
+The automated gate does not exercise packaging or real OCR. Verify manually
+when changing packaging, the OCR sidecar, or shipped resources:
+
+- `pnpm build:ocr && pnpm build:fanyi` produces the installer (see
+  `apps/fanyi/electron-builder.json5`).
+- Install and launch the packaged app; confirm CEDICT loads from resources
+  outside `app.asar` and the OCR executable starts from resources.
+- Run an OCR request against a real screenshot and confirm dictionary lookup
+  works.
+- Quit the app and confirm no `fanyi_ocr` process or `_MEI*` temp folder remains
+  (see the OCR service in `apps/fanyi/src/main/services/ocr.ts` and
+  `apps/python-ocr/app/utils.py`).
