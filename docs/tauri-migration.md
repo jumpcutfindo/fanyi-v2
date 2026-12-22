@@ -25,8 +25,11 @@ and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
   event payloads or base64.
 - Keep compatibility with Electron data and identifiers (`fanyi`,
   `preferences.json`/`presets.json` with `schemaVersion`, and local
-  dictionaries under `<app_data_dir>/dictionaries`). Dev must not touch
-  production data.
+  dictionaries under `<app_data_dir>/dictionaries`). Store migration is
+  one-time and idempotent; malformed or incomplete store files fail startup
+  with a clear error and are never overwritten. Dev uses
+  `<data_dir>/fanyi-dev` (via `tauri::is_dev()`) and must not touch production
+  data.
 - Renderer-only changes for the Tauri host go through `vite.tauri.config.ts`
   and the facade in `src/renderer/lib/tauri-api.ts`; leave the Electron Vite
   config and preload intact until cutover.
