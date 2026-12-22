@@ -15,7 +15,8 @@
         "label": "main",
         "title": "Fanyi",
         "width": 1024,
-        "height": 768
+        "height": 768,
+        "decorations": true
       }
     ],
     "security": {

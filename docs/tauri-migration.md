@@ -11,10 +11,15 @@ and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
 
 - Rust slices follow [rust/README.md](./rust/README.md) and the vendored
   BeautifulRust skills (`rust-best-practices`, `rust-review`, `rust-port`).
-- Keep privileged work (spawn, filesystem, shortcuts, store writes) in Rust; do
-  not add `shell:*`, `fs:*`, `store:*`, or `global-shortcut:*` capability
-  permissions to the frontend. Keep capabilities minimal and per-window, and
-  validate command arguments in Rust.
+- Keep privileged work (spawn, filesystem, shortcuts, store writes, external
+  links) in Rust; do not add `shell:*`, `fs:*`, `store:*`,
+  `global-shortcut:*`, or `opener:*` capability permissions to the frontend.
+  Keep capabilities minimal and per-window, and validate command arguments in
+  Rust (for example, `open_external_link` accepts only `http`/`https` URLs).
+- Register `tauri-plugin-single-instance` before every other plugin. Quit
+  cleanup runs from `RunEvent::ExitRequested` behind a once-only guard
+  (`prevent_exit`, await `cleanup_before_exit`, then `app.exit(0)`); join new
+  service shutdown work in that seam instead of adding per-service exit hooks.
 - Events are JSON-only. Return binary payloads (screenshots) via raw
   `tauri::ipc::Response` / request body or short-lived token handoff, never
   event payloads or base64.
