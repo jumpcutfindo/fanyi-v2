@@ -7,6 +7,7 @@ use url::Url;
 
 mod paths;
 mod services;
+mod theme;
 
 static OCR_UNAVAILABLE: AtomicBool = AtomicBool::new(false);
 
@@ -134,7 +135,7 @@ pub fn run() {
                     Err(error) => exit_on_startup_error(error),
                 }
             };
-            if let Err(error) = services::apply_theme(app.handle(), preferences.is_dark_mode) {
+            if let Err(error) = theme::apply_theme(app.handle(), preferences.is_dark_mode) {
                 exit_on_startup_error(error);
             }
 

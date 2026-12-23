@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use tauri_plugin_store::Store;
 
 use crate::services::storage::{self, Migration, Stores};
+use crate::theme::apply_theme;
 
 pub const FILE_NAME: &str = "preferences.json";
 const PREFERENCES_KEY: &str = "preferences";
@@ -25,9 +26,7 @@ impl PreferenceKey {
         match raw {
             "isDarkMode" => Ok(Self::IsDarkMode),
             "isWrapTabs" => Ok(Self::IsWrapTabs),
-            other => Err(format!(
-                "unknown preference key `{other}`: expected `isDarkMode` or `isWrapTabs`"
-            )),
+            other => Err(format!("unknown preference key `{other}`")),
         }
     }
 }
@@ -123,22 +122,6 @@ pub fn write_preference(
         .map_err(|error| format!("failed to save preferences: {error}"))?;
 
     Ok(preferences)
-}
-
-/// Applies the persisted theme to the main window so native chrome follows the
-/// preference. Called at startup and after `set_preference`.
-pub fn apply_theme(app: &AppHandle, is_dark_mode: bool) -> Result<(), String> {
-    let window = app
-        .get_webview_window("main")
-        .ok_or_else(|| "main window was not found while applying the theme".to_string())?;
-    let theme = if is_dark_mode {
-        tauri::Theme::Dark
-    } else {
-        tauri::Theme::Light
-    };
-    window
-        .set_theme(Some(theme))
-        .map_err(|error| format!("failed to apply the window theme: {error}"))
 }
 
 #[tauri::command]
@@ -265,7 +248,7 @@ mod tests {
 
         assert_eq!(dark_mode, PreferenceKey::IsDarkMode);
         assert_eq!(wrap_tabs, PreferenceKey::IsWrapTabs);
-        assert!(invalid.contains("unknown preference key `theme`"));
+        assert_eq!(invalid, "unknown preference key `theme`");
     }
 
     #[test]
