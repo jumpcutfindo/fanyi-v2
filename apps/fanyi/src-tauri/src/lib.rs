@@ -1,19 +1,15 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use serde::Serialize;
 use tauri::{Emitter, Manager, RunEvent};
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
-static OCR_UNAVAILABLE: AtomicBool = AtomicBool::new(false);
+mod paths;
+mod services;
+mod theme;
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct UserPreferences {
-    is_dark_mode: bool,
-    is_wrap_tabs: bool,
-}
+static OCR_UNAVAILABLE: AtomicBool = AtomicBool::new(false);
 
 /// Ensures the asynchronous quit cleanup starts at most once.
 #[derive(Debug, Default)]
@@ -27,13 +23,6 @@ impl ExitGuard {
         self.started
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .is_ok()
-    }
-}
-
-fn default_preferences() -> UserPreferences {
-    UserPreferences {
-        is_dark_mode: false,
-        is_wrap_tabs: false,
     }
 }
 
@@ -70,9 +59,7 @@ fn validate_external_url(url: &str) -> Result<(), String> {
 
     match parsed.scheme() {
         "http" | "https" => Ok(()),
-        scheme => Err(format!(
-            "unsupported URL scheme `{scheme}`: only http and https URLs are allowed"
-        )),
+        scheme => Err(format!("unsupported URL scheme `{scheme}`")),
     }
 }
 
@@ -85,22 +72,6 @@ fn open_external_link(app: tauri::AppHandle, url: String) -> Result<(), String> 
 }
 
 #[tauri::command]
-fn get_preferences() -> UserPreferences {
-    default_preferences()
-}
-
-#[tauri::command]
-fn set_preference(key: String, value: serde_json::Value) {
-    // Preferences are not persisted yet; log the request until S2-3 owns it.
-    eprintln!("[preferences] set {key} = {value}");
-}
-
-#[tauri::command]
-fn get_screenshot_presets() -> Vec<serde_json::Value> {
-    Vec::new()
-}
-
-#[tauri::command]
 fn get_ocr_status() -> &'static str {
     current_ocr_status(OCR_UNAVAILABLE.load(Ordering::Relaxed))
 }
@@ -110,6 +81,13 @@ fn get_ocr_status() -> &'static str {
 /// S2-6 joins the OCR supervisor shutdown here; until then the quit path is
 /// exercised without faking service cleanup.
 async fn cleanup_before_exit() {}
+
+/// Reports startup failures (for example a corrupt store file) and exits
+/// without Tauri's setup panic and without overwriting user data.
+fn exit_on_startup_error(error: impl std::fmt::Display) -> ! {
+    eprintln!("failed to start Fanyi: {error}");
+    std::process::exit(1);
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -127,17 +105,38 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             get_app_version,
             get_system_os,
             open_external_link,
-            get_preferences,
-            set_preference,
-            get_screenshot_presets,
-            get_ocr_status
+            get_ocr_status,
+            services::preferences::get_preferences,
+            services::preferences::set_preference,
+            services::presets::get_screenshot_presets,
+            services::presets::add_screenshot_preset,
+            services::presets::update_screenshot_preset,
+            services::presets::delete_screenshot_preset
         ])
         .setup(|app| {
+            let stores = match services::init_stores(app.handle()) {
+                Ok(stores) => stores,
+                Err(error) => exit_on_startup_error(error),
+            };
+            app.manage(stores);
+
+            let preferences = {
+                let stores = app.state::<services::Stores>();
+                match services::preferences::read_preferences(&stores.preferences) {
+                    Ok(preferences) => preferences,
+                    Err(error) => exit_on_startup_error(error),
+                }
+            };
+            if let Err(error) = theme::apply_theme(app.handle(), preferences.is_dark_mode) {
+                exit_on_startup_error(error);
+            }
+
             let handle = app.handle().clone();
 
             // Exercise the renderer event bridge once, without claiming OCR is
@@ -152,8 +151,12 @@ pub fn run() {
 
             Ok(())
         })
-        .build(tauri::generate_context!())
-        .expect("error while building tauri application");
+        .build(tauri::generate_context!());
+
+    let app = match app {
+        Ok(app) => app,
+        Err(error) => exit_on_startup_error(error),
+    };
 
     app.run(move |app, event| {
         if let RunEvent::ExitRequested { api, .. } = event {
@@ -175,8 +178,8 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        current_ocr_status, default_preferences, initial_ocr_status, startup_ocr_event_status,
-        validate_external_url, ExitGuard, UserPreferences,
+        current_ocr_status, initial_ocr_status, startup_ocr_event_status, validate_external_url,
+        ExitGuard,
     };
 
     #[test]
@@ -211,8 +214,8 @@ mod tests {
         let script_error =
             validate_external_url(script_url).expect_err("javascript URL should be rejected");
 
-        assert!(file_error.contains("unsupported URL scheme `file`"));
-        assert!(script_error.contains("unsupported URL scheme `javascript`"));
+        assert_eq!(file_error, "unsupported URL scheme `file`");
+        assert_eq!(script_error, "unsupported URL scheme `javascript`");
     }
 
     #[test]
@@ -227,14 +230,6 @@ mod tests {
 
         assert!(malformed_error.starts_with("invalid external URL"));
         assert!(hostless_error.starts_with("invalid external URL"));
-    }
-
-    #[test]
-    fn preferences_start_with_expected_defaults() {
-        let preferences: UserPreferences = default_preferences();
-
-        assert!(!preferences.is_dark_mode);
-        assert!(!preferences.is_wrap_tabs);
     }
 
     #[test]

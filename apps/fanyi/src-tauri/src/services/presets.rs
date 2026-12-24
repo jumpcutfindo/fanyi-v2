@@ -1,0 +1,429 @@
+use serde::{Deserialize, Serialize};
+use tauri::State;
+use tauri_plugin_store::Store;
+use uuid::Uuid;
+
+use crate::services::storage::{self, Migration, Stores};
+
+pub const FILE_NAME: &str = "presets.json";
+const PRESETS_KEY: &str = "presets";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScreenshotSourceType {
+    Screen,
+    Window,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Crop {
+    pub x: i64,
+    pub y: i64,
+    pub width: i64,
+    pub height: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenshotOptions {
+    #[serde(rename = "type")]
+    pub source_type: ScreenshotSourceType,
+    pub source_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<Crop>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum CustomPresetType {
+    #[default]
+    Custom,
+}
+
+/// The Electron renderer form omits `type` even though the shared TS type
+/// declares `type: 'custom'`. Treat it as optional so both existing Electron
+/// files and payloads carrying `type` round-trip without changing shape.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomScreenshotPreset {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub preset_type: Option<CustomPresetType>,
+    pub options: ScreenshotOptions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keybind: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddScreenshotPresetPayload {
+    pub name: String,
+    pub description: String,
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub preset_type: Option<CustomPresetType>,
+    pub options: ScreenshotOptions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keybind: Option<String>,
+}
+
+/// Validates an Electron/Tauri presets document and adds `schemaVersion` when
+/// it is missing. Malformed JSON or missing/invalid fields return an error so
+/// startup fails without overwriting existing presets.
+pub fn migrate(existing: Option<&[u8]>) -> Result<Migration, String> {
+    let Some(bytes) = existing else {
+        let mut document = serde_json::Map::new();
+        storage::stamp_schema_version(&mut document);
+        document.insert(PRESETS_KEY.to_string(), serde_json::json!([]));
+        return Ok(Migration {
+            document,
+            needs_save: true,
+        });
+    };
+
+    let mut document = storage::parse_document(bytes, FILE_NAME)?;
+    let has_schema_version = storage::check_schema_version(&document, FILE_NAME)?;
+
+    let raw_presets = document
+        .get(PRESETS_KEY)
+        .ok_or_else(|| format!("{FILE_NAME}: missing required `{PRESETS_KEY}` array"))?;
+    serde_json::from_value::<Vec<CustomScreenshotPreset>>(raw_presets.clone())
+        .map_err(|error| format!("{FILE_NAME}: invalid `{PRESETS_KEY}`: {error}"))?;
+
+    let needs_save = !has_schema_version;
+    if needs_save {
+        storage::stamp_schema_version(&mut document);
+    }
+
+    Ok(Migration {
+        document,
+        needs_save,
+    })
+}
+
+pub fn read_presets(
+    store: &Store<impl tauri::Runtime>,
+) -> Result<Vec<CustomScreenshotPreset>, String> {
+    let value = store
+        .get(PRESETS_KEY)
+        .ok_or_else(|| format!("presets store is missing `{PRESETS_KEY}`"))?;
+    serde_json::from_value(value).map_err(|error| format!("invalid stored presets: {error}"))
+}
+
+pub fn write_presets(
+    store: &Store<impl tauri::Runtime>,
+    presets: &[CustomScreenshotPreset],
+) -> Result<(), String> {
+    let serialized = serde_json::to_value(presets)
+        .map_err(|error| format!("failed to serialize presets: {error}"))?;
+    store.set(PRESETS_KEY, serialized);
+    store
+        .save()
+        .map_err(|error| format!("failed to save presets: {error}"))
+}
+
+/// Generates a UUID v4 id and appends the new preset, matching Electron's
+/// `addScreenshotPreset`.
+pub fn add_preset(
+    presets: &mut Vec<CustomScreenshotPreset>,
+    payload: AddScreenshotPresetPayload,
+) -> CustomScreenshotPreset {
+    let preset = CustomScreenshotPreset {
+        id: Uuid::new_v4().to_string(),
+        name: payload.name,
+        description: payload.description,
+        preset_type: payload.preset_type,
+        options: payload.options,
+        keybind: payload.keybind,
+    };
+    presets.push(preset.clone());
+    preset
+}
+
+/// Replaces a preset by id. Returns the previous preset so future keybind
+/// slices can unregister/register shortcuts at the command seam.
+pub fn replace_preset(
+    presets: &mut [CustomScreenshotPreset],
+    preset: CustomScreenshotPreset,
+) -> Option<CustomScreenshotPreset> {
+    let existing = presets.iter_mut().find(|item| item.id == preset.id)?;
+    Some(std::mem::replace(existing, preset))
+}
+
+/// Removes a preset by id. Returns the removed preset for future keybind
+/// cleanup.
+pub fn remove_preset(
+    presets: &mut Vec<CustomScreenshotPreset>,
+    id: &str,
+) -> Option<CustomScreenshotPreset> {
+    let index = presets.iter().position(|preset| preset.id == id)?;
+    Some(presets.remove(index))
+}
+
+#[tauri::command]
+pub fn get_screenshot_presets(
+    stores: State<'_, Stores>,
+) -> Result<Vec<CustomScreenshotPreset>, String> {
+    read_presets(&stores.presets)
+}
+
+#[tauri::command]
+pub fn add_screenshot_preset(
+    stores: State<'_, Stores>,
+    preset: AddScreenshotPresetPayload,
+) -> Result<(), String> {
+    let mut presets = read_presets(&stores.presets)?;
+    let _created = add_preset(&mut presets, preset);
+    // S2-4 seam: register `created.keybind` with the global shortcut service.
+    write_presets(&stores.presets, &presets)
+}
+
+#[tauri::command]
+pub fn update_screenshot_preset(
+    stores: State<'_, Stores>,
+    preset: CustomScreenshotPreset,
+) -> Result<(), String> {
+    let mut presets = read_presets(&stores.presets)?;
+    if let Some(previous) = replace_preset(&mut presets, preset) {
+        // S2-4 seam: unregister `previous.keybind` and register the updated
+        // preset's keybind.
+        let _ = previous;
+        write_presets(&stores.presets, &presets)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_screenshot_preset(stores: State<'_, Stores>, id: String) -> Result<(), String> {
+    let mut presets = read_presets(&stores.presets)?;
+    if let Some(removed) = remove_preset(&mut presets, &id) {
+        // S2-4 seam: unregister `removed.keybind`.
+        let _ = removed;
+        write_presets(&stores.presets, &presets)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        add_preset, migrate, remove_preset, replace_preset, AddScreenshotPresetPayload, Crop,
+        CustomPresetType, CustomScreenshotPreset, ScreenshotOptions, ScreenshotSourceType,
+        FILE_NAME,
+    };
+    use crate::services::storage::SCHEMA_VERSION;
+
+    fn build_payload() -> AddScreenshotPresetPayload {
+        AddScreenshotPresetPayload {
+            name: "Main monitor".to_string(),
+            description: "Slides on the primary display".to_string(),
+            preset_type: None,
+            options: ScreenshotOptions {
+                source_type: ScreenshotSourceType::Screen,
+                source_id: "screen:0:0".to_string(),
+                crop: Some(Crop {
+                    x: 120,
+                    y: 80,
+                    width: 1600,
+                    height: 900,
+                }),
+            },
+            keybind: Some("Ctrl + Shift + A".to_string()),
+        }
+    }
+
+    fn build_email_preset() -> CustomScreenshotPreset {
+        CustomScreenshotPreset {
+            id: "5d7c1c3e-6a4f-4e1b-9c1d-2f5c8a7b9e01".to_string(),
+            name: "Email".to_string(),
+            description: "Mail window".to_string(),
+            preset_type: Some(CustomPresetType::Custom),
+            options: ScreenshotOptions {
+                source_type: ScreenshotSourceType::Window,
+                source_id: "window:4242".to_string(),
+                crop: None,
+            },
+            keybind: None,
+        }
+    }
+
+    #[test]
+    fn when_migrating_electron_presets_then_schema_version_is_added_and_presets_preserved() {
+        let electron_fixture = br#"{
+            "presets": [
+                {
+                    "id": "5d7c1c3e-6a4f-4e1b-9c1d-2f5c8a7b9e01",
+                    "name": "Main monitor",
+                    "description": "Slides on the primary display",
+                    "options": {
+                        "type": "screen",
+                        "sourceId": "screen:0:0",
+                        "crop": { "x": 120, "y": 80, "width": 1600, "height": 900 }
+                    },
+                    "keybind": "Ctrl + Shift + A"
+                }
+            ]
+        }"#;
+
+        let migration = migrate(Some(electron_fixture)).expect("fixture should migrate");
+        let document = serde_json::Value::Object(migration.document.clone());
+        let original: serde_json::Value =
+            serde_json::from_slice(electron_fixture).expect("fixture is JSON");
+
+        let mut expected = original.clone();
+        expected["schemaVersion"] = serde_json::json!(SCHEMA_VERSION);
+        assert!(migration.needs_save);
+        assert_eq!(document, expected);
+        assert_eq!(
+            migration.document.get("schemaVersion"),
+            Some(&serde_json::json!(SCHEMA_VERSION))
+        );
+    }
+
+    #[test]
+    fn when_migrating_the_same_presets_twice_then_it_is_idempotent() {
+        let original = br#"{"presets":[]}"#;
+        let first = migrate(Some(original)).expect("electron fixture should migrate");
+        let migrated_bytes = serde_json::to_vec(&serde_json::Value::Object(first.document))
+            .expect("migrated document should serialize");
+
+        let second = migrate(Some(&migrated_bytes)).expect("migrated fixture should load");
+
+        assert!(!second.needs_save);
+        assert_eq!(
+            serde_json::Value::Object(second.document),
+            serde_json::from_slice::<serde_json::Value>(&migrated_bytes).unwrap()
+        );
+    }
+
+    #[test]
+    fn when_presets_file_is_missing_then_empty_array_is_created() {
+        let migration = migrate(None).expect("missing file should use defaults");
+        let document = serde_json::Value::Object(migration.document);
+
+        assert!(migration.needs_save);
+        assert_eq!(
+            document,
+            serde_json::json!({ "schemaVersion": SCHEMA_VERSION, "presets": [] })
+        );
+    }
+
+    #[test]
+    fn when_presets_json_is_malformed_then_migration_returns_an_error() {
+        let error = migrate(Some(b"[")).expect_err("malformed JSON should fail");
+
+        assert!(error.contains(FILE_NAME));
+        assert!(error.contains("malformed JSON"));
+    }
+
+    #[test]
+    fn when_presets_required_field_is_missing_then_migration_returns_an_error() {
+        let error = migrate(Some(br#"{"presets":[{"id":"abc","description":""}]}"#))
+            .expect_err("missing fields should fail");
+
+        assert!(error.contains(FILE_NAME));
+        assert!(error.contains("name"));
+    }
+
+    #[test]
+    fn when_presets_array_is_missing_then_migration_returns_an_error() {
+        let error = migrate(Some(b"{}")).expect_err("missing presets key should fail");
+
+        assert!(error.contains(FILE_NAME));
+        assert!(error.contains("missing required `presets` array"));
+    }
+
+    #[test]
+    fn when_serializing_a_preset_without_optionals_then_null_fields_are_omitted() {
+        let preset = build_email_preset();
+        let value = serde_json::to_value(&preset).expect("preset should serialize");
+
+        assert_eq!(value.get("keybind"), None);
+        assert_eq!(value["options"].get("crop"), None);
+        assert_eq!(value["type"], serde_json::json!("custom"));
+    }
+
+    #[test]
+    fn when_parsing_an_electron_preset_without_type_then_it_round_trips_without_type() {
+        let electron_preset = br#"{
+            "id": "5d7c1c3e-6a4f-4e1b-9c1d-2f5c8a7b9e01",
+            "name": "Main monitor",
+            "description": "Slides on the primary display",
+            "options": { "type": "screen", "sourceId": "screen:0:0" }
+        }"#;
+        let parsed: CustomScreenshotPreset =
+            serde_json::from_slice(electron_preset).expect("fixture should parse");
+        let serialized = serde_json::to_value(&parsed).expect("preset should serialize");
+        let expected: serde_json::Value =
+            serde_json::from_slice(electron_preset).expect("fixture is JSON");
+
+        assert_eq!(serialized, expected);
+    }
+
+    #[test]
+    fn when_adding_a_preset_then_it_appends_with_a_v4_uuid() {
+        let mut presets = vec![build_email_preset()];
+
+        let created = add_preset(&mut presets, build_payload());
+
+        assert_eq!(presets.len(), 2);
+        assert_eq!(presets[1], created);
+        assert_eq!(
+            uuid::Uuid::parse_str(&created.id)
+                .expect("generated id should be a UUID")
+                .get_version_num(),
+            4
+        );
+    }
+
+    #[test]
+    fn when_updating_an_existing_preset_then_it_replaces_only_that_preset() {
+        let existing = build_email_preset();
+        let mut presets = vec![existing.clone()];
+        let mut updated = build_email_preset();
+        updated.name = "Updated email".to_string();
+
+        let previous = replace_preset(&mut presets, updated.clone());
+
+        assert_eq!(previous, Some(existing));
+        assert_eq!(presets, vec![updated]);
+    }
+
+    #[test]
+    fn when_updating_a_missing_preset_then_nothing_changes() {
+        let original = build_email_preset();
+        let mut presets = vec![original.clone()];
+        let mut missing = build_email_preset();
+        missing.id = "missing-id".to_string();
+
+        let previous = replace_preset(&mut presets, missing);
+
+        assert_eq!(previous, None);
+        assert_eq!(presets, vec![original]);
+    }
+
+    #[test]
+    fn when_deleting_an_existing_preset_then_only_that_preset_is_removed() {
+        let first = build_email_preset();
+        let mut second = build_email_preset();
+        second.id = "second-id".to_string();
+        let mut presets = vec![first.clone(), second.clone()];
+
+        let removed = remove_preset(&mut presets, &second.id);
+
+        assert_eq!(removed, Some(second));
+        assert_eq!(presets, vec![first]);
+    }
+
+    #[test]
+    fn when_deleting_a_missing_preset_then_presets_are_unchanged() {
+        let original = build_email_preset();
+        let mut presets = vec![original.clone()];
+
+        let removed = remove_preset(&mut presets, "missing-id");
+
+        assert_eq!(removed, None);
+        assert_eq!(presets, vec![original]);
+    }
+}

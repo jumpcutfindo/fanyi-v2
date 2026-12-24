@@ -35,9 +35,12 @@ export function createTauriApi(): Window['api'] {
       invoke<CustomScreenshotPreset[]>('get_screenshot_presets'),
     getScreenshotWithPreset: () => notPorted('getScreenshotWithPreset'),
     getScreenshotSources: () => Promise.resolve([]),
-    addScreenshotPreset: () => notPorted('addScreenshotPreset'),
-    updateScreenshotPreset: () => notPorted('updateScreenshotPreset'),
-    deleteScreenshotPreset: () => notPorted('deleteScreenshotPreset'),
+    addScreenshotPreset: (preset) =>
+      invoke<void>('add_screenshot_preset', { preset }),
+    updateScreenshotPreset: (preset) =>
+      invoke<void>('update_screenshot_preset', { preset }),
+    deleteScreenshotPreset: (id) =>
+      invoke<void>('delete_screenshot_preset', { id }),
 
     getOcrStatus: () => invoke<OcrStatus>('get_ocr_status'),
     onOcrStatusChanged: (listener) => {
