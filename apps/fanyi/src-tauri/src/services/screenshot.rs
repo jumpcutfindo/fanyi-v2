@@ -1,11 +1,9 @@
 use std::io::Cursor;
-use std::sync::Arc;
+use std::sync::Mutex;
 
 use image::{imageops, ImageFormat, RgbaImage};
 use serde::Serialize;
-use tauri::async_runtime::Mutex;
 use tauri::ipc::Response;
-use tauri::State;
 use xcap::{Monitor, Window};
 
 use crate::services::presets::{
@@ -35,40 +33,32 @@ pub struct SourceSize {
 
 /// Serializes xcap enumeration and capture so concurrent preview queries and
 /// future hotkey triggers cannot overlap expensive screen-capture calls.
-#[derive(Debug, Clone, Default)]
-pub struct ScreenshotService {
-    lock: Arc<Mutex<()>>,
+static CAPTURE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Enumerates monitors and capturable windows in a blocking worker.
+pub async fn list_sources() -> Result<Vec<ScreenshotSource>, String> {
+    run_blocking(list_sources_blocking).await
 }
 
-impl ScreenshotService {
-    /// Creates a service with no captured state shared across commands.
-    pub fn new() -> Self {
-        Self::default()
-    }
+/// Captures, crops, and PNG-encodes a screenshot for a preset.
+pub async fn capture_preset(preset: &CustomScreenshotPreset) -> Result<Vec<u8>, String> {
+    let options = preset.options.clone();
+    run_blocking(move || capture_options_blocking(&options)).await
+}
 
-    /// Enumerates monitors and capturable windows in a blocking worker.
-    pub async fn list_sources(&self) -> Result<Vec<ScreenshotSource>, String> {
-        self.run_blocking(list_sources_blocking).await
-    }
-
-    /// Captures, crops, and PNG-encodes a screenshot for a preset.
-    pub async fn capture_preset(&self, preset: &CustomScreenshotPreset) -> Result<Vec<u8>, String> {
-        let options = preset.options.clone();
-        self.run_blocking(move || capture_options_blocking(&options))
-            .await
-    }
-
-    async fn run_blocking<T, F>(&self, task: F) -> Result<T, String>
-    where
-        T: Send + 'static,
-        F: FnOnce() -> Result<T, String> + Send + 'static,
-    {
-        let lock = Arc::clone(&self.lock);
-        let _guard = lock.lock_owned().await;
-        tauri::async_runtime::spawn_blocking(task)
-            .await
-            .map_err(|error| format!("screenshot task failed: {error}"))?
-    }
+async fn run_blocking<T, F>(task: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = CAPTURE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        task()
+    })
+    .await
+    .map_err(|error| format!("screenshot task failed: {error}"))?
 }
 
 /// Formats an xcap-native source identifier (`screen:<id>` or `window:<id>`).
@@ -281,19 +271,16 @@ fn capture_options_blocking(options: &ScreenshotOptions) -> Result<Vec<u8>, Stri
 
 /// Enumerates screens and windows as renderer-facing screenshot sources.
 #[tauri::command]
-pub async fn get_screenshot_sources(
-    service: State<'_, ScreenshotService>,
-) -> Result<Vec<ScreenshotSource>, String> {
-    service.inner().clone().list_sources().await
+pub async fn get_screenshot_sources() -> Result<Vec<ScreenshotSource>, String> {
+    list_sources().await
 }
 
 /// Captures a screenshot for a preset and returns raw PNG bytes.
 #[tauri::command]
 pub async fn take_screenshot_with_preset(
-    service: State<'_, ScreenshotService>,
     preset: CustomScreenshotPreset,
 ) -> Result<Response, String> {
-    let bytes = service.inner().clone().capture_preset(&preset).await?;
+    let bytes = capture_preset(&preset).await?;
     Ok(Response::new(bytes))
 }
 

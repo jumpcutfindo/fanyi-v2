@@ -127,7 +127,6 @@ pub fn run() {
                 Err(error) => exit_on_startup_error(error),
             };
             app.manage(stores);
-            app.manage(services::screenshot::ScreenshotService::new());
 
             let preferences = {
                 let stores = app.state::<services::Stores>();
