@@ -36,17 +36,16 @@ and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
 - Every Rust slice must pass `pnpm check:rust`; keep `Cargo.lock` committed and
   the Rust CI job green. Adding `externalBin` will require deciding how CI
   provides or stubs the sidecar binary.
-- Screenshot captures are normalized to Electron's 2560x1440 fit box
-  (preserving aspect ratio, upscaling smaller sources) before stored crop
-  rectangles are applied. Source ids keep Electron's forms:
-  `screen:<index>:<suffix>` resolves against the primary-first monitor list and
-  falls back to the primary monitor when the index is unavailable;
-  `window:<native-handle>:<suffix>` resolves by handle and a missing window is
-  an error rather than another capture. xcap's Linux build dependencies are
-  listed in the Rust CI job.
-- Windows keeps xcap's default GDI capture backend. GDI window dimensions
-  can differ slightly from the captured PNG (a few pixels from window
-  borders), and GPU-composited windows may capture only their chrome; xcap's
-  optional `wgc` (Windows Graphics Capture) backend is the candidate to revisit
-  for browser/Electron window presets.
+- Screenshot captures stay at xcap's native resolution and store crop rectangles
+  in native source pixels. Source ids are xcap-native (`screen:<monitor id>`
+  and `window:<native window id>`) and resolve against the current xcap source
+  list; a missing source is an error with no fallback. Old Electron source ids
+  and 2560x1440 crop coordinates are intentionally not migrated, so those
+  presets must be re-pointed and re-cropped if used. xcap's Linux build
+  dependencies are listed in the Rust CI job.
+- Windows keeps xcap's default GDI capture backend. Reported window dimensions
+  can differ slightly from the captured PNG (a few pixels from window borders),
+  and GPU-composited windows may capture only their chrome; xcap's optional
+  `wgc` (Windows Graphics Capture) backend is the candidate to revisit for
+  browser/Electron window presets.
 - Screen capture is unreliable while the desktop is locked or inactive.
