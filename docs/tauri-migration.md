@@ -44,9 +44,9 @@ and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
   `window:<native-handle>:<suffix>` resolves by handle and a missing window is
   an error rather than another capture. xcap's Linux build dependencies are
   listed in the Rust CI job.
-- Windows keeps xcap's default GDI capture backend. The optional `wgc` (Windows
-  Graphics Capture) feature was evaluated and captured GDI windows with exact
-  source dimensions, but it did not capture GPU-composited Electron window
-  content in the locked test session; revisit `wgc` on an unlocked Windows
-  desktop before relying on browser/Electron window captures. GDI screen
-  capture is also unreliable on locked or inactive desktops.
+- Windows keeps xcap's default GDI capture backend. GDI window dimensions
+  can differ slightly from the captured PNG (a few pixels from window
+  borders), and GPU-composited windows may capture only their chrome; xcap's
+  optional `wgc` (Windows Graphics Capture) backend is the candidate to revisit
+  for browser/Electron window presets.
+- Screen capture is unreliable while the desktop is locked or inactive.
