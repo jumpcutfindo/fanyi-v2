@@ -59,9 +59,7 @@ fn validate_external_url(url: &str) -> Result<(), String> {
 
     match parsed.scheme() {
         "http" | "https" => Ok(()),
-        scheme => Err(format!(
-            "unsupported URL scheme `{scheme}`: only http and https URLs are allowed"
-        )),
+        scheme => Err(format!("unsupported URL scheme `{scheme}`")),
     }
 }
 
@@ -216,8 +214,8 @@ mod tests {
         let script_error =
             validate_external_url(script_url).expect_err("javascript URL should be rejected");
 
-        assert!(file_error.contains("unsupported URL scheme `file`"));
-        assert!(script_error.contains("unsupported URL scheme `javascript`"));
+        assert_eq!(file_error, "unsupported URL scheme `file`");
+        assert_eq!(script_error, "unsupported URL scheme `javascript`");
     }
 
     #[test]
