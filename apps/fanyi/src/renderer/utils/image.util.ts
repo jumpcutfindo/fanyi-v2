@@ -112,19 +112,33 @@ export function dataUriToBuffer(dataUri: string) {
   return Buffer.from(bytes);
 }
 
-export function bufferToDataUri(buffer: Buffer, mimeType: string) {
+export function bufferToDataUri(
+  buffer: ArrayBuffer | Uint8Array,
+  mimeType: string
+) {
   // Handle case where buffer is null or empty.
-  if (!buffer || buffer.length === 0) {
+  if (!buffer) {
     return '';
   }
 
-  // Convert the buffer to a Base64 string.
-  const base64String = btoa(
-    new Uint8Array(buffer).reduce((data, byte) => {
-      return data + String.fromCharCode(byte);
-    }, '')
-  );
+  const bytes =
+    buffer instanceof ArrayBuffer
+      ? new Uint8Array(buffer)
+      : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+
+  if (bytes.length === 0) {
+    return '';
+  }
+
+  // Convert in chunks so large screenshots never exceed argument limits or
+  // build one code unit at a time.
+  const chunkSize = 0x8000;
+  const binaryChunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const chunk = bytes.subarray(offset, offset + chunkSize);
+    binaryChunks.push(String.fromCharCode(...chunk));
+  }
 
   // Construct the data URI with the provided MIME type.
-  return `data:${mimeType};base64,${base64String}`;
+  return `data:${mimeType};base64,${btoa(binaryChunks.join(''))}`;
 }

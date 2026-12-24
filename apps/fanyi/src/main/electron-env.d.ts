@@ -40,7 +40,7 @@ interface Window {
 
     getScreenshotWithPreset: (
       preset: CustomScreenshotPreset
-    ) => Promise<Buffer>;
+    ) => Promise<Buffer | Uint8Array | ArrayBuffer>;
     getScreenshotSources: () => Promise<ScreenshotSource[]>;
 
     getDictionaryEntryOfWord(word: string): Promise<DictionaryEntry | null>;

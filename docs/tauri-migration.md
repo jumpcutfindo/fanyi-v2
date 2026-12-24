@@ -36,3 +36,11 @@ and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
 - Every Rust slice must pass `pnpm check:rust`; keep `Cargo.lock` committed and
   the Rust CI job green. Adding `externalBin` will require deciding how CI
   provides or stubs the sidecar binary.
+- Screenshot captures are normalized to Electron's 2560x1440 fit box
+  (preserving aspect ratio, upscaling smaller sources) before stored crop
+  rectangles are applied. Source ids keep Electron's forms:
+  `screen:<index>:<suffix>` resolves against the primary-first monitor list and
+  falls back to the primary monitor when the index is unavailable;
+  `window:<native-handle>:<suffix>` resolves by handle and a missing window is
+  an error rather than another capture. xcap's Linux build dependencies are
+  listed in the Rust CI job.
