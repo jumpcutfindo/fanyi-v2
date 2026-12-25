@@ -7,9 +7,8 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 
-use crate::services::presets::read_presets;
+use crate::services::presets::CustomScreenshotPreset;
 use crate::services::screenshot::capture_preset;
-use crate::services::Stores;
 
 pub const TRIGGERED_SCREENSHOT_EVENT: &str = "trigger-screenshot-with-preset";
 const TOKEN_TTL: Duration = Duration::from_secs(60);
@@ -87,20 +86,15 @@ impl TriggeredScreenshots {
     }
 }
 
-/// Captures a screenshot for a stored preset and emits its token to the UI.
-pub async fn trigger_preset(app: &AppHandle, preset_id: &str) -> Result<(), String> {
-    let preset = {
-        let stores = app.state::<Stores>();
-        let presets = read_presets(&stores.presets)?;
-        presets
-            .into_iter()
-            .find(|preset| preset.id == preset_id)
-            .ok_or_else(|| format!("preset `{preset_id}` was not found"))?
-    };
-    let png = capture_preset(&preset).await?;
+/// Captures a screenshot for a preset snapshot and emits its token to the UI.
+pub async fn trigger_preset(
+    app: &AppHandle,
+    preset: &CustomScreenshotPreset,
+) -> Result<(), String> {
+    let png = capture_preset(preset).await?;
     let token = app.state::<TriggeredScreenshots>().insert(png);
     let payload = TriggerScreenshotPayload {
-        preset_id: preset_id.to_string(),
+        preset_id: preset.id.clone(),
         token,
     };
     app.emit(TRIGGERED_SCREENSHOT_EVENT, payload)

@@ -1,11 +1,11 @@
 use std::str::FromStr;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
-use crate::services::preset_triggers::trigger_preset;
-use crate::services::presets::CustomScreenshotPreset;
+/// Invoked when a registered binding's shortcut is pressed while enabled.
+pub type KeybindAction = Arc<dyn Fn(&AppHandle) + Send + Sync + 'static>;
 
 /// Normalized accelerator string and the parsed plugin shortcut.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,21 +14,22 @@ pub struct NormalizedKeybind {
     pub shortcut: Shortcut,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 struct KeybindEntry {
-    preset_id: String,
+    binding_id: String,
     stored: String,
-    shortcut: Option<Shortcut>,
+    shortcut: Shortcut,
     registered: bool,
+    action: KeybindAction,
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 struct KeybindState {
     disabled: bool,
     entries: Vec<KeybindEntry>,
 }
 
-/// Owns global shortcut registration for stored preset keybinds.
+/// Generic runtime for global shortcut registration and dispatch.
 pub struct KeybindService {
     app: AppHandle,
     operations: Mutex<()>,
@@ -44,7 +45,7 @@ impl KeybindService {
         }
     }
 
-    /// Returns the stored keybind strings currently known to the service.
+    /// Returns the stored keybind strings for active registrations.
     pub fn used_keybinds(&self) -> Vec<String> {
         let state = self.state.lock().expect("keybind state lock poisoned");
         let mut used = Vec::new();
@@ -56,13 +57,10 @@ impl KeybindService {
         used
     }
 
-    /// Registers or records a preset keybind, rejecting invalid or duplicate
-    /// shortcuts before anything is persisted by the caller.
-    pub fn register_preset(&self, preset: &CustomScreenshotPreset) -> Result<(), String> {
-        let Some(stored) = active_keybind(preset) else {
-            return Ok(());
-        };
-        let shortcut = normalize_keybind(stored)?.shortcut;
+    /// Registers a keybind under an opaque binding id, rejecting invalid or
+    /// duplicate shortcuts before anything is persisted by the caller.
+    pub fn register(&self, id: &str, raw: &str, action: KeybindAction) -> Result<(), String> {
+        let normalized = normalize_keybind(raw)?;
         let _operation = self
             .operations
             .lock()
@@ -70,26 +68,20 @@ impl KeybindService {
 
         let disabled = {
             let mut state = self.state.lock().expect("keybind state lock poisoned");
-            if state
-                .entries
-                .iter()
-                .any(|entry| entry.preset_id == preset.id)
-            {
-                return Err(format!(
-                    "preset `{}` already has a registered keybind",
-                    preset.name
-                ));
+            if state.entries.iter().any(|entry| entry.binding_id == id) {
+                return Err(format!("keybind binding `{id}` is already registered"));
             }
-            if find_conflict(&state.entries, &preset.id, stored, Some(shortcut)).is_some() {
-                return Err(format!("Keybind {stored} is already in use"));
+            if find_conflict(&state.entries, id, raw, normalized.shortcut).is_some() {
+                return Err(format!("Keybind {raw} is already in use"));
             }
 
             let disabled = state.disabled;
             state.entries.push(KeybindEntry {
-                preset_id: preset.id.clone(),
-                stored: stored.to_string(),
-                shortcut: Some(shortcut),
+                binding_id: id.to_string(),
+                stored: raw.to_string(),
+                shortcut: normalized.shortcut,
                 registered: !disabled,
+                action,
             });
             disabled
         };
@@ -98,46 +90,19 @@ impl KeybindService {
             return Ok(());
         }
 
-        if let Err(error) = register_shortcut(&self.app, shortcut) {
+        if let Err(error) = register_shortcut(&self.app, normalized.shortcut) {
             let mut state = self.state.lock().expect("keybind state lock poisoned");
-            state.entries.retain(|entry| entry.preset_id != preset.id);
-            return Err(format!("failed to register keybind `{stored}`: {error}"));
+            state.entries.retain(|entry| entry.binding_id != id);
+            return Err(format!("failed to register keybind `{raw}`: {error}"));
         }
 
         Ok(())
     }
 
-    /// Keeps an invalid stored keybind visible to duplicate validation without
-    /// registering it.
-    pub fn record_unregistered_preset(&self, preset: &CustomScreenshotPreset) {
-        let Some(stored) = active_keybind(preset) else {
-            return;
-        };
-        let _operation = self
-            .operations
-            .lock()
-            .expect("keybind operations lock poisoned");
-        let mut state = self.state.lock().expect("keybind state lock poisoned");
-        if state
-            .entries
-            .iter()
-            .any(|entry| entry.preset_id == preset.id)
-        {
-            return;
-        }
-        state.entries.push(KeybindEntry {
-            preset_id: preset.id.clone(),
-            stored: stored.to_string(),
-            shortcut: None,
-            registered: false,
-        });
-    }
-
-    /// Replaces the previous preset shortcut with the updated one.
-    pub fn replace_preset(&self, updated: &CustomScreenshotPreset) -> Result<(), String> {
-        let new_keybind = active_keybind(updated)
-            .map(|stored| normalize_keybind(stored).map(|normalized| (stored, normalized.shortcut)))
-            .transpose()?;
+    /// Replaces the binding for an id, registering it if it did not exist.
+    pub fn replace(&self, id: &str, raw: &str, action: KeybindAction) -> Result<(), String> {
+        let normalized = normalize_keybind(raw)?;
+        let shortcut = normalized.shortcut;
         let _operation = self
             .operations
             .lock()
@@ -145,82 +110,70 @@ impl KeybindService {
 
         let (old_entry, disabled) = {
             let mut state = self.state.lock().expect("keybind state lock poisoned");
-            if let Some((stored, shortcut)) = new_keybind {
-                if find_conflict(&state.entries, &updated.id, stored, Some(shortcut)).is_some() {
-                    return Err(format!("Keybind {stored} is already in use"));
-                }
+            if find_conflict(&state.entries, id, raw, shortcut).is_some() {
+                return Err(format!("Keybind {raw} is already in use"));
             }
             let old_entry = state
                 .entries
                 .iter()
-                .position(|entry| entry.preset_id == updated.id)
+                .position(|entry| entry.binding_id == id)
                 .map(|index| state.entries.remove(index));
             let disabled = state.disabled;
             (old_entry, disabled)
         };
 
-        let old_shortcut = old_entry.as_ref().and_then(|entry| entry.shortcut);
+        let old_shortcut = old_entry.as_ref().map(|entry| entry.shortcut);
         let old_registered = old_entry.as_ref().is_some_and(|entry| entry.registered);
         let old_stored = old_entry
             .as_ref()
             .map(|entry| entry.stored.clone())
             .unwrap_or_default();
 
-        if let Some((stored, shortcut)) = new_keybind {
-            let same_active = old_registered && old_shortcut == Some(shortcut);
-            let registered = if same_active {
-                true
-            } else {
-                if old_registered {
-                    if let Some(old_shortcut) = old_shortcut {
-                        if let Err(error) = unregister_shortcut(&self.app, old_shortcut) {
-                            self.restore_entry(old_entry);
-                            return Err(format!(
-                                "failed to unregister keybind `{old_stored}`: {error}"
-                            ));
-                        }
-                    }
-                }
-
-                if disabled {
-                    false
-                } else {
-                    if let Err(error) = register_shortcut(&self.app, shortcut) {
-                        if old_registered {
-                            if let Some(old_shortcut) = old_shortcut {
-                                let _ = register_shortcut(&self.app, old_shortcut);
-                            }
-                        }
+        let same_active = old_registered && old_shortcut == Some(shortcut);
+        let registered = if same_active {
+            true
+        } else {
+            if old_registered {
+                if let Some(old_shortcut) = old_shortcut {
+                    if let Err(error) = unregister_shortcut(&self.app, old_shortcut) {
                         self.restore_entry(old_entry);
-                        return Err(format!("failed to register keybind `{stored}`: {error}"));
+                        return Err(format!(
+                            "failed to unregister keybind `{old_stored}`: {error}"
+                        ));
                     }
-                    true
-                }
-            };
-
-            let mut state = self.state.lock().expect("keybind state lock poisoned");
-            state.entries.push(KeybindEntry {
-                preset_id: updated.id.clone(),
-                stored: stored.to_string(),
-                shortcut: Some(shortcut),
-                registered,
-            });
-        } else if old_registered {
-            if let Some(old_shortcut) = old_shortcut {
-                if let Err(error) = unregister_shortcut(&self.app, old_shortcut) {
-                    self.restore_entry(old_entry);
-                    return Err(format!(
-                        "failed to unregister keybind `{old_stored}`: {error}"
-                    ));
                 }
             }
-        }
+
+            if disabled {
+                false
+            } else {
+                if let Err(error) = register_shortcut(&self.app, shortcut) {
+                    if old_registered {
+                        if let Some(old_shortcut) = old_shortcut {
+                            let _ = register_shortcut(&self.app, old_shortcut);
+                        }
+                    }
+                    self.restore_entry(old_entry);
+                    return Err(format!("failed to register keybind `{raw}`: {error}"));
+                }
+                true
+            }
+        };
+
+        let mut state = self.state.lock().expect("keybind state lock poisoned");
+        state.entries.push(KeybindEntry {
+            binding_id: id.to_string(),
+            stored: raw.to_string(),
+            shortcut,
+            registered,
+            action,
+        });
 
         Ok(())
     }
 
-    /// Removes a preset entry and unregisters its active shortcut.
-    pub fn remove_preset(&self, preset_id: &str) -> Result<(), String> {
+    /// Removes a binding and unregisters its active shortcut.
+    pub fn remove(&self, id: &str) -> Result<(), String> {
         let _operation = self
             .operations
             .lock()
@@ -230,7 +183,7 @@ impl KeybindService {
             let Some(index) = state
                 .entries
                 .iter()
-                .position(|entry| entry.preset_id == preset_id)
+                .position(|entry| entry.binding_id == id)
             else {
                 return Ok(());
             };
@@ -238,13 +191,10 @@ impl KeybindService {
         };
 
         if entry.registered {
-            if let Some(shortcut) = entry.shortcut {
-                if let Err(error) = unregister_shortcut(&self.app, shortcut) {
-                    let message =
-                        format!("failed to unregister keybind `{}`: {error}", entry.stored);
-                    self.restore_entry(Some(entry));
-                    return Err(message);
-                }
+            if let Err(error) = unregister_shortcut(&self.app, entry.shortcut) {
+                let message = format!("failed to unregister keybind `{}`: {error}", entry.stored);
+                self.restore_entry(Some(entry));
+                return Err(message);
             }
         }
 
@@ -267,17 +217,15 @@ impl KeybindService {
             for entry in &mut state.entries {
                 if entry.registered {
                     entry.registered = false;
-                    if let Some(shortcut) = entry.shortcut {
-                        shortcuts.push((entry.preset_id.clone(), shortcut));
-                    }
+                    shortcuts.push((entry.binding_id.clone(), entry.shortcut));
                 }
             }
             shortcuts
         };
 
-        for (preset_id, shortcut) in shortcuts {
+        for (binding_id, shortcut) in shortcuts {
             if let Err(error) = unregister_shortcut(&self.app, shortcut) {
-                eprintln!("failed to disable keybind for preset `{preset_id}`: {error}");
+                eprintln!("failed to disable keybind for binding `{binding_id}`: {error}");
             }
         }
     }
@@ -298,35 +246,31 @@ impl KeybindService {
                 .entries
                 .iter()
                 .filter(|entry| !entry.registered)
-                .filter_map(|entry| {
-                    entry
-                        .shortcut
-                        .map(|shortcut| (entry.preset_id.clone(), shortcut))
-                })
+                .map(|entry| (entry.binding_id.clone(), entry.shortcut))
                 .collect::<Vec<_>>()
         };
 
-        for (preset_id, shortcut) in shortcuts {
+        for (binding_id, shortcut) in shortcuts {
             match register_shortcut(&self.app, shortcut) {
                 Ok(()) => {
                     let mut state = self.state.lock().expect("keybind state lock poisoned");
                     if let Some(entry) = state
                         .entries
                         .iter_mut()
-                        .find(|entry| entry.preset_id == preset_id)
+                        .find(|entry| entry.binding_id == binding_id)
                     {
                         entry.registered = true;
                     }
                 }
                 Err(error) => {
-                    eprintln!("failed to enable keybind for preset `{preset_id}`: {error}");
+                    eprintln!("failed to enable keybind for binding `{binding_id}`: {error}");
                 }
             }
         }
     }
 
-    /// Returns the preset owning a shortcut while keybinds are enabled.
-    pub fn preset_for_shortcut(&self, shortcut: &Shortcut) -> Option<String> {
+    /// Returns the action bound to a shortcut while keybinds are enabled.
+    pub fn action_for_shortcut(&self, shortcut: &Shortcut) -> Option<KeybindAction> {
         let state = self.state.lock().expect("keybind state lock poisoned");
         if state.disabled {
             return None;
@@ -334,8 +278,8 @@ impl KeybindService {
         state
             .entries
             .iter()
-            .find(|entry| entry.shortcut == Some(*shortcut))
-            .map(|entry| entry.preset_id.clone())
+            .find(|entry| entry.shortcut == *shortcut)
+            .map(|entry| entry.action.clone())
     }
 
     fn restore_entry(&self, entry: Option<KeybindEntry>) {
@@ -346,22 +290,14 @@ impl KeybindService {
     }
 }
 
-fn active_keybind(preset: &CustomScreenshotPreset) -> Option<&str> {
-    preset
-        .keybind
-        .as_deref()
-        .filter(|keybind| !keybind.trim().is_empty())
-}
-
 fn find_conflict<'a>(
     entries: &'a [KeybindEntry],
-    preset_id: &str,
+    binding_id: &str,
     stored: &str,
-    shortcut: Option<Shortcut>,
+    shortcut: Shortcut,
 ) -> Option<&'a KeybindEntry> {
     entries.iter().find(|entry| {
-        entry.preset_id != preset_id
-            && (entry.stored == stored || (shortcut.is_some() && entry.shortcut == shortcut))
+        entry.binding_id != binding_id && (entry.stored == stored || entry.shortcut == shortcut)
     })
 }
 
@@ -507,24 +443,17 @@ fn key_name(upper: &str) -> String {
     }
 }
 
-/// Handles a plugin shortcut event by triggering the matching preset.
+/// Handles a plugin shortcut event by invoking the binding's action.
 pub fn handle_shortcut_event(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     if event.state != ShortcutState::Pressed {
         return;
     }
-    let Some(preset_id) = app
+    let action = app
         .try_state::<KeybindService>()
-        .and_then(|keybinds| keybinds.preset_for_shortcut(shortcut))
-    else {
-        return;
-    };
-
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Err(error) = trigger_preset(&app, &preset_id).await {
-            eprintln!("failed to trigger preset `{preset_id}`: {error}");
-        }
-    });
+        .and_then(|keybinds| keybinds.action_for_shortcut(shortcut));
+    if let Some(action) = action {
+        action(app);
+    }
 }
 
 #[tauri::command]

@@ -1,9 +1,12 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_store::Store;
 use uuid::Uuid;
 
-use crate::services::keybinds::KeybindService;
+use crate::services::keybinds::{KeybindAction, KeybindService};
+use crate::services::preset_triggers::trigger_preset;
 use crate::services::storage::{self, Migration, Stores};
 
 pub const FILE_NAME: &str = "presets.json";
@@ -142,8 +145,8 @@ pub fn add_preset(
     preset
 }
 
-/// Replaces a preset by id. Returns the previous preset so future keybind
-/// slices can unregister/register shortcuts at the command seam.
+/// Replaces a preset by id. Returns the previous preset so callers can roll
+/// back a keybind sync if saving the store fails.
 pub fn replace_preset(
     presets: &mut [CustomScreenshotPreset],
     preset: CustomScreenshotPreset,
@@ -152,8 +155,8 @@ pub fn replace_preset(
     Some(std::mem::replace(existing, preset))
 }
 
-/// Removes a preset by id. Returns the removed preset for future keybind
-/// cleanup.
+/// Removes a preset by id. Returns the removed preset so callers can
+/// unregister or roll back its keybind.
 pub fn remove_preset(
     presets: &mut Vec<CustomScreenshotPreset>,
     id: &str,
@@ -169,6 +172,57 @@ pub fn get_screenshot_presets(
     read_presets(&stores.presets)
 }
 
+fn active_keybind(preset: &CustomScreenshotPreset) -> Option<&str> {
+    preset
+        .keybind
+        .as_deref()
+        .filter(|keybind| !keybind.trim().is_empty())
+}
+
+fn trigger_action(preset: &CustomScreenshotPreset) -> KeybindAction {
+    let preset = preset.clone();
+    Arc::new(move |app| {
+        let app = app.clone();
+        let preset = preset.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = trigger_preset(&app, &preset).await {
+                eprintln!("failed to trigger preset `{}`: {error}", preset.name);
+            }
+        });
+    })
+}
+
+/// Registers the preset's keybind with the generic keybind runtime, if any.
+fn register_preset_keybind(
+    keybinds: &KeybindService,
+    preset: &CustomScreenshotPreset,
+) -> Result<(), String> {
+    let Some(keybind) = active_keybind(preset) else {
+        return Ok(());
+    };
+    keybinds.register(&preset.id, keybind, trigger_action(preset))
+}
+
+/// Replaces the preset's registered keybind, removing it when cleared.
+fn replace_preset_keybind(
+    keybinds: &KeybindService,
+    preset: &CustomScreenshotPreset,
+) -> Result<(), String> {
+    let Some(keybind) = active_keybind(preset) else {
+        return keybinds.remove(&preset.id);
+    };
+    keybinds.replace(&preset.id, keybind, trigger_action(preset))
+}
+
+/// Rolls the runtime back to the previously stored preset binding.
+fn rollback_preset_keybind(
+    keybinds: &KeybindService,
+    previous: &CustomScreenshotPreset,
+) -> Result<(), String> {
+    keybinds.remove(&previous.id)?;
+    register_preset_keybind(keybinds, previous)
+}
+
 #[tauri::command]
 pub async fn add_screenshot_preset(
     stores: State<'_, Stores>,
@@ -177,9 +231,9 @@ pub async fn add_screenshot_preset(
 ) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
     let created = add_preset(&mut presets, preset);
-    keybinds.register_preset(&created)?;
+    register_preset_keybind(&keybinds, &created)?;
     if let Err(error) = write_presets(&stores.presets, &presets) {
-        if let Err(rollback_error) = keybinds.remove_preset(&created.id) {
+        if let Err(rollback_error) = keybinds.remove(&created.id) {
             eprintln!(
                 "failed to roll back keybind for preset `{}`: {rollback_error}",
                 created.name
@@ -198,9 +252,9 @@ pub async fn update_screenshot_preset(
 ) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
     if let Some(previous) = replace_preset(&mut presets, preset.clone()) {
-        keybinds.replace_preset(&preset)?;
+        replace_preset_keybind(&keybinds, &preset)?;
         if let Err(error) = write_presets(&stores.presets, &presets) {
-            if let Err(rollback_error) = keybinds.replace_preset(&previous) {
+            if let Err(rollback_error) = rollback_preset_keybind(&keybinds, &previous) {
                 eprintln!(
                     "failed to roll back keybind for preset `{}`: {rollback_error}",
                     previous.name
@@ -220,9 +274,9 @@ pub async fn delete_screenshot_preset(
 ) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
     if let Some(removed) = remove_preset(&mut presets, &id) {
-        keybinds.remove_preset(&removed.id)?;
+        keybinds.remove(&removed.id)?;
         if let Err(error) = write_presets(&stores.presets, &presets) {
-            if let Err(rollback_error) = keybinds.register_preset(&removed) {
+            if let Err(rollback_error) = register_preset_keybind(&keybinds, &removed) {
                 eprintln!(
                     "failed to roll back keybind for preset `{}`: {rollback_error}",
                     removed.name
@@ -249,8 +303,7 @@ pub async fn register_preset_keybinds(app: &AppHandle) {
     };
     let keybinds = app.state::<KeybindService>();
     for preset in &presets {
-        if let Err(error) = keybinds.register_preset(preset) {
-            keybinds.record_unregistered_preset(preset);
+        if let Err(error) = register_preset_keybind(&keybinds, preset) {
             eprintln!(
                 "failed to register keybind for preset `{}`: {error}",
                 preset.name
