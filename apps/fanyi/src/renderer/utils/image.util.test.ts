@@ -12,8 +12,10 @@ import {
   blobToBuffer,
   blobToObjectUrl,
   bufferToBlob,
+  bufferToDataUri,
   bufferToObjectUrl,
   dataUriToBlob,
+  dataUriToBuffer,
   revokeObjectUrl,
 } from './image.util';
 
@@ -91,5 +93,30 @@ describe('image.util', () => {
 
     expect(blobToObjectUrl(blob)).toBe('blob:mock-url');
     expect(createObjectURL).toHaveBeenCalledWith(blob);
+  });
+
+  it('converts an ArrayBuffer to a data URI', () => {
+    const bytes = new Uint8Array([104, 101, 108, 108, 111]).buffer;
+
+    expect(bufferToDataUri(bytes, 'image/png')).toBe(
+      'data:image/png;base64,aGVsbG8='
+    );
+  });
+
+  it('converts only the bytes of a Uint8Array view', () => {
+    const backing = new Uint8Array([0, 0, 104, 101, 108, 108, 111, 0, 0]);
+    const view = backing.subarray(2, 7);
+
+    expect(bufferToDataUri(view, 'image/png')).toBe(
+      'data:image/png;base64,aGVsbG8='
+    );
+  });
+
+  it('round-trips a large buffer through a data URI', () => {
+    const bytes = new Uint8Array(70_000).fill(65);
+
+    const dataUri = bufferToDataUri(bytes, 'image/png');
+
+    expect(dataUriToBuffer(dataUri)).toEqual(Buffer.from(bytes));
   });
 });

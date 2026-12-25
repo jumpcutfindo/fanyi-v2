@@ -3,7 +3,10 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 import { OcrStatus } from '@shared/types/ocr';
 import { UserPreferences } from '@shared/types/preferences';
-import { CustomScreenshotPreset } from '@shared/types/screenshot';
+import {
+  CustomScreenshotPreset,
+  ScreenshotSource,
+} from '@shared/types/screenshot';
 
 /**
  * Detect the Tauri host without relying on build-time flags. Electron has no
@@ -33,8 +36,10 @@ export function createTauriApi(): Window['api'] {
 
     getScreenshotPresets: () =>
       invoke<CustomScreenshotPreset[]>('get_screenshot_presets'),
-    getScreenshotWithPreset: () => notPorted('getScreenshotWithPreset'),
-    getScreenshotSources: () => Promise.resolve([]),
+    getScreenshotWithPreset: (preset) =>
+      invoke<ArrayBuffer>('take_screenshot_with_preset', { preset }),
+    getScreenshotSources: () =>
+      invoke<ScreenshotSource[]>('get_screenshot_sources'),
     addScreenshotPreset: (preset) =>
       invoke<void>('add_screenshot_preset', { preset }),
     updateScreenshotPreset: (preset) =>

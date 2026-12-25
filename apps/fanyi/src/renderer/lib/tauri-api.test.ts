@@ -85,9 +85,36 @@ describe('Tauri API facade', () => {
   it('returns empty arrays where the existing type requires one', async () => {
     const api = createTauriApi();
 
-    await expect(api.getScreenshotSources()).resolves.toEqual([]);
     await expect(api.getUsedKeybinds()).resolves.toEqual([]);
     await expect(api.getDictionaries()).resolves.toEqual([]);
+  });
+
+  it('When enumerating screenshot sources, then it invokes get_screenshot_sources', async () => {
+    const api = createTauriApi();
+    const sources = [
+      {
+        type: 'screen' as const,
+        id: 'screen:0:0',
+        name: 'Screen 1',
+        size: { width: 2560, height: 1440 },
+      },
+    ];
+    vi.mocked(invoke).mockResolvedValueOnce(sources);
+
+    await expect(api.getScreenshotSources()).resolves.toEqual(sources);
+    expect(invoke).toHaveBeenCalledWith('get_screenshot_sources');
+  });
+
+  it('When capturing a screenshot with a preset, then it returns the raw command bytes', async () => {
+    const api = createTauriApi();
+    const preset = buildPreset();
+    const bytes = new Uint8Array([137, 80, 78, 71]).buffer;
+    vi.mocked(invoke).mockResolvedValueOnce(bytes);
+
+    await expect(api.getScreenshotWithPreset(preset)).resolves.toBe(bytes);
+    expect(invoke).toHaveBeenCalledWith('take_screenshot_with_preset', {
+      preset,
+    });
   });
 
   it('When reading and writing preferences, then it invokes the preference commands', async () => {

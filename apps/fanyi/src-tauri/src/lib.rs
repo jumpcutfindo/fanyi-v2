@@ -117,7 +117,9 @@ pub fn run() {
             services::presets::get_screenshot_presets,
             services::presets::add_screenshot_preset,
             services::presets::update_screenshot_preset,
-            services::presets::delete_screenshot_preset
+            services::presets::delete_screenshot_preset,
+            services::screenshot::get_screenshot_sources,
+            services::screenshot::take_screenshot_with_preset
         ])
         .setup(|app| {
             let stores = match services::init_stores(app.handle()) {
