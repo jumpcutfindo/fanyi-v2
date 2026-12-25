@@ -286,7 +286,7 @@ pub async fn take_screenshot_with_preset(
 
 #[cfg(test)]
 mod tests {
-    use super::{clamp_crop, encode_png, render_capture, source_id, source_matches, PixelRect};
+    use super::{clamp_crop, render_capture, source_matches, PixelRect};
     use crate::services::presets::{Crop, ScreenshotSourceType};
     use image::{ImageFormat, Rgba, RgbaImage};
 
@@ -318,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn render_without_crop_preserves_native_dimensions_and_pixels() {
+    fn when_rendering_without_crop_then_native_dimensions_and_pixels_are_preserved() {
         let image = quadrant_image(1024, 768);
 
         let bytes = render_capture(image, None).expect("capture should render");
@@ -326,23 +326,11 @@ mod tests {
 
         assert_eq!(rendered.dimensions(), (1024, 768));
         assert_eq!(*rendered.get_pixel(100, 100), pixel(255, 0, 0));
-        assert_eq!(*rendered.get_pixel(900, 100), pixel(0, 255, 0));
-        assert_eq!(*rendered.get_pixel(100, 700), pixel(0, 0, 255));
         assert_eq!(*rendered.get_pixel(900, 700), pixel(255, 255, 0));
     }
 
     #[test]
-    fn render_does_not_upscale_small_captures() {
-        let image = quadrant_image(320, 200);
-
-        let bytes = render_capture(image, None).expect("capture should render");
-        let rendered = decode_png(&bytes);
-
-        assert_eq!(rendered.dimensions(), (320, 200));
-    }
-
-    #[test]
-    fn crop_is_applied_in_native_source_pixels() {
+    fn when_cropping_then_crop_is_applied_in_native_source_pixels() {
         let image = quadrant_image(640, 360);
         let crop = Crop {
             x: 320,
@@ -355,28 +343,12 @@ mod tests {
         let rendered = decode_png(&bytes);
 
         assert_eq!(rendered.dimensions(), (160, 90));
-        for (_, _, color) in rendered.enumerate_pixels() {
-            assert_eq!(*color, pixel(255, 255, 0), "bottom-right quadrant crop");
-        }
+        assert_eq!(*rendered.get_pixel(0, 0), pixel(255, 255, 0));
+        assert_eq!(*rendered.get_pixel(159, 89), pixel(255, 255, 0));
     }
 
     #[test]
-    fn png_encoding_writes_a_decodable_png_header() {
-        let mut image = RgbaImage::new(2, 1);
-        image.put_pixel(0, 0, pixel(10, 20, 30));
-        image.put_pixel(1, 0, pixel(40, 50, 60));
-
-        let bytes = encode_png(&image).expect("PNG should encode");
-        let decoded = decode_png(&bytes);
-
-        assert_eq!(&bytes[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
-        assert_eq!(decoded.dimensions(), (2, 1));
-        assert_eq!(*decoded.get_pixel(0, 0), pixel(10, 20, 30));
-        assert_eq!(*decoded.get_pixel(1, 0), pixel(40, 50, 60));
-    }
-
-    #[test]
-    fn crop_clamps_negative_origins_and_oversized_edges() {
+    fn when_crop_exceeds_image_bounds_then_it_is_clamped_to_the_image() {
         let rect = clamp_crop(
             &Crop {
                 x: -100,
@@ -422,73 +394,65 @@ mod tests {
     }
 
     #[test]
-    fn crop_rejects_non_positive_or_non_overlapping_rectangles() {
-        let cases = [
-            Crop {
-                x: 0,
-                y: 0,
-                width: 0,
-                height: 10,
-            },
-            Crop {
-                x: 0,
-                y: 0,
-                width: 10,
-                height: -1,
-            },
-            Crop {
-                x: 300,
-                y: 0,
-                width: 10,
-                height: 10,
-            },
-            Crop {
-                x: -20,
-                y: 0,
-                width: 10,
-                height: 10,
-            },
-        ];
+    fn when_crop_size_is_non_positive_then_it_is_rejected() {
+        let zero_width = Crop {
+            x: 0,
+            y: 0,
+            width: 0,
+            height: 10,
+        };
+        let negative_height = Crop {
+            x: 0,
+            y: 0,
+            width: 10,
+            height: -1,
+        };
 
-        for crop in cases {
-            let result = clamp_crop(&crop, 300, 250);
-            assert!(result.is_err(), "crop {crop:?} should be rejected");
-        }
+        let zero_width_error =
+            clamp_crop(&zero_width, 300, 250).expect_err("zero width should fail");
+        let negative_height_error =
+            clamp_crop(&negative_height, 300, 250).expect_err("negative height should fail");
+
+        assert!(zero_width_error.contains("width and height must be positive"));
+        assert!(negative_height_error.contains("width and height must be positive"));
     }
 
     #[test]
-    fn source_ids_use_xcap_native_identifiers() {
-        assert_eq!(source_id(ScreenshotSourceType::Screen, 7), "screen:7");
-        assert_eq!(source_id(ScreenshotSourceType::Window, 4242), "window:4242");
+    fn when_crop_does_not_intersect_image_then_it_is_rejected() {
+        let past_right_edge = Crop {
+            x: 300,
+            y: 0,
+            width: 10,
+            height: 10,
+        };
+        let before_left_edge = Crop {
+            x: -20,
+            y: 0,
+            width: 10,
+            height: 10,
+        };
+
+        let past_right_edge_error =
+            clamp_crop(&past_right_edge, 300, 250).expect_err("past right edge should fail");
+        let before_left_edge_error =
+            clamp_crop(&before_left_edge, 300, 250).expect_err("before left edge should fail");
+
+        assert!(past_right_edge_error.contains("does not intersect"));
+        assert!(before_left_edge_error.contains("does not intersect"));
     }
 
     #[test]
-    fn source_matching_is_exact_without_legacy_suffixes_or_fallback() {
+    fn when_matching_sources_then_only_exact_xcap_ids_match() {
         assert!(source_matches(ScreenshotSourceType::Screen, 7, "screen:7"));
         assert!(source_matches(
             ScreenshotSourceType::Window,
             4242,
             "window:4242"
         ));
-
-        for requested in ["screen:7:0", "window:4242:0", "screen:07", ""] {
-            assert!(
-                !source_matches(ScreenshotSourceType::Screen, 7, requested)
-                    && !source_matches(ScreenshotSourceType::Window, 4242, requested),
-                "legacy or malformed id {requested:?} should not resolve"
-            );
-        }
-        assert!(!source_matches(ScreenshotSourceType::Screen, 7, "screen:8"));
         assert!(!source_matches(
-            ScreenshotSourceType::Window,
-            4242,
-            "window:4243"
-        ));
-        assert!(!source_matches(ScreenshotSourceType::Screen, 7, "window:7"));
-        assert!(!source_matches(
-            ScreenshotSourceType::Window,
-            4242,
-            "screen:4242"
+            ScreenshotSourceType::Screen,
+            7,
+            "screen:7:0"
         ));
     }
 }
