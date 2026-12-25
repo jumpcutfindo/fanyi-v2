@@ -120,6 +120,9 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
 
           reset(data, { keepDirty: false });
         },
+        onError: (error) => {
+          toast.error(presetErrorMessage(error, 'Failed to create preset'));
+        },
       });
     } else if (mode === 'edit') {
       updateScreenshotPreset(data, {
@@ -139,6 +142,9 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
 
           reset(data, { keepDirty: false });
         },
+        onError: (error) => {
+          toast.error(presetErrorMessage(error, 'Failed to update preset'));
+        },
       });
     }
   };
@@ -148,6 +154,9 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
       deleteScreenshotPreset(initialValues.id, {
         onSuccess: () => {
           toast.success('Preset deleted');
+        },
+        onError: (error) => {
+          toast.error(presetErrorMessage(error, 'Failed to delete preset'));
         },
       });
 
@@ -410,6 +419,16 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
 interface KeybindInputProps {
   keybind: string | undefined;
   setKeybind: React.Dispatch<React.SetStateAction<string>>;
+}
+
+function presetErrorMessage(error: unknown, fallback: string): string {
+  if (typeof error === 'string') {
+    return error;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return fallback;
 }
 
 function KeybindInput({ keybind, setKeybind }: KeybindInputProps) {

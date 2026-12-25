@@ -37,6 +37,12 @@ interface Window {
     enableKeybinds: () => Promise<void>;
     disableKeybinds: () => Promise<void>;
     getUsedKeybinds: () => Promise<string[]>;
+    onTriggerScreenshotWithPreset: (
+      listener: (payload: TriggerScreenshotWithPresetPayload) => void
+    ) => () => void;
+    takeTriggeredScreenshot: (
+      token: string
+    ) => Promise<Buffer | Uint8Array | ArrayBuffer>;
 
     getScreenshotWithPreset: (
       preset: CustomScreenshotPreset

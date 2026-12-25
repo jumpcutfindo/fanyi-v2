@@ -6,6 +6,7 @@ import { UserPreferences } from '@shared/types/preferences';
 import {
   CustomScreenshotPreset,
   ScreenshotSource,
+  TriggerScreenshotWithPresetPayload,
 } from '@shared/types/screenshot';
 
 /**
@@ -18,6 +19,29 @@ export function isTauriRuntime(): boolean {
 
 function notPorted<T>(method: string): Promise<T> {
   return Promise.reject(new Error(`${method} is not ported to Tauri yet`));
+}
+
+function subscribeToEvent<T>(
+  eventName: string,
+  listener: (payload: T) => void
+): () => void {
+  let unlisten: UnlistenFn | undefined;
+  let disposed = false;
+
+  void listen<T>(eventName, (event) => {
+    listener(event.payload);
+  }).then((stopListening) => {
+    if (disposed) {
+      stopListening();
+    } else {
+      unlisten = stopListening;
+    }
+  });
+
+  return () => {
+    disposed = true;
+    unlisten?.();
+  };
 }
 
 /**
@@ -48,30 +72,20 @@ export function createTauriApi(): Window['api'] {
       invoke<void>('delete_screenshot_preset', { id }),
 
     getOcrStatus: () => invoke<OcrStatus>('get_ocr_status'),
-    onOcrStatusChanged: (listener) => {
-      let unlisten: UnlistenFn | undefined;
-      let disposed = false;
-
-      void listen<OcrStatus>('ocr-status-changed', (event) => {
-        listener(event.payload);
-      }).then((stopListening) => {
-        if (disposed) {
-          stopListening();
-        } else {
-          unlisten = stopListening;
-        }
-      });
-
-      return () => {
-        disposed = true;
-        unlisten?.();
-      };
-    },
+    onOcrStatusChanged: (listener) =>
+      subscribeToEvent<OcrStatus>('ocr-status-changed', listener),
     performOcrWithScreenshot: () => notPorted('performOcrWithScreenshot'),
 
-    getUsedKeybinds: () => Promise.resolve([]),
-    enableKeybinds: () => notPorted('enableKeybinds'),
-    disableKeybinds: () => notPorted('disableKeybinds'),
+    getUsedKeybinds: () => invoke<string[]>('get_used_keybinds'),
+    enableKeybinds: () => invoke<void>('enable_keybinds'),
+    disableKeybinds: () => invoke<void>('disable_keybinds'),
+    onTriggerScreenshotWithPreset: (listener) =>
+      subscribeToEvent<TriggerScreenshotWithPresetPayload>(
+        'trigger-screenshot-with-preset',
+        listener
+      ),
+    takeTriggeredScreenshot: (token) =>
+      invoke<ArrayBuffer>('take_triggered_screenshot', { token }),
 
     getDictionaryEntryOfWord: () => notPorted('getDictionaryEntryOfWord'),
     createDictionaryEntry: () => notPorted('createDictionaryEntry'),

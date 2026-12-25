@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_store::Store;
 use uuid::Uuid;
 
+use crate::services::keybinds::KeybindService;
 use crate::services::storage::{self, Migration, Stores};
 
 pub const FILE_NAME: &str = "presets.json";
@@ -169,40 +170,93 @@ pub fn get_screenshot_presets(
 }
 
 #[tauri::command]
-pub fn add_screenshot_preset(
+pub async fn add_screenshot_preset(
     stores: State<'_, Stores>,
+    keybinds: State<'_, KeybindService>,
     preset: AddScreenshotPresetPayload,
 ) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
-    let _created = add_preset(&mut presets, preset);
-    // S2-4 seam: register `created.keybind` with the global shortcut service.
-    write_presets(&stores.presets, &presets)
+    let created = add_preset(&mut presets, preset);
+    keybinds.register_preset(&created)?;
+    if let Err(error) = write_presets(&stores.presets, &presets) {
+        if let Err(rollback_error) = keybinds.remove_preset(&created.id) {
+            eprintln!(
+                "failed to roll back keybind for preset `{}`: {rollback_error}",
+                created.name
+            );
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[tauri::command]
-pub fn update_screenshot_preset(
+pub async fn update_screenshot_preset(
     stores: State<'_, Stores>,
+    keybinds: State<'_, KeybindService>,
     preset: CustomScreenshotPreset,
 ) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
-    if let Some(previous) = replace_preset(&mut presets, preset) {
-        // S2-4 seam: unregister `previous.keybind` and register the updated
-        // preset's keybind.
-        let _ = previous;
-        write_presets(&stores.presets, &presets)?;
+    if let Some(previous) = replace_preset(&mut presets, preset.clone()) {
+        keybinds.replace_preset(&preset)?;
+        if let Err(error) = write_presets(&stores.presets, &presets) {
+            if let Err(rollback_error) = keybinds.replace_preset(&previous) {
+                eprintln!(
+                    "failed to roll back keybind for preset `{}`: {rollback_error}",
+                    previous.name
+                );
+            }
+            return Err(error);
+        }
     }
     Ok(())
 }
 
 #[tauri::command]
-pub fn delete_screenshot_preset(stores: State<'_, Stores>, id: String) -> Result<(), String> {
+pub async fn delete_screenshot_preset(
+    stores: State<'_, Stores>,
+    keybinds: State<'_, KeybindService>,
+    id: String,
+) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
     if let Some(removed) = remove_preset(&mut presets, &id) {
-        // S2-4 seam: unregister `removed.keybind`.
-        let _ = removed;
-        write_presets(&stores.presets, &presets)?;
+        keybinds.remove_preset(&removed.id)?;
+        if let Err(error) = write_presets(&stores.presets, &presets) {
+            if let Err(rollback_error) = keybinds.register_preset(&removed) {
+                eprintln!(
+                    "failed to roll back keybind for preset `{}`: {rollback_error}",
+                    removed.name
+                );
+            }
+            return Err(error);
+        }
     }
     Ok(())
+}
+
+/// Registers all stored preset keybinds at startup without aborting startup
+/// when one stored keybind is invalid or conflicts.
+pub async fn register_preset_keybinds(app: &AppHandle) {
+    let presets = {
+        let stores = app.state::<Stores>();
+        match read_presets(&stores.presets) {
+            Ok(presets) => presets,
+            Err(error) => {
+                eprintln!("failed to read presets for keybind registration: {error}");
+                return;
+            }
+        }
+    };
+    let keybinds = app.state::<KeybindService>();
+    for preset in &presets {
+        if let Err(error) = keybinds.register_preset(preset) {
+            keybinds.record_unregistered_preset(preset);
+            eprintln!(
+                "failed to register keybind for preset `{}`: {error}",
+                preset.name
+            );
+        }
+    }
 }
 
 #[cfg(test)]

@@ -107,6 +107,11 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(services::keybinds::handle_shortcut_event)
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             get_app_version,
             get_system_os,
@@ -119,7 +124,11 @@ pub fn run() {
             services::presets::update_screenshot_preset,
             services::presets::delete_screenshot_preset,
             services::screenshot::get_screenshot_sources,
-            services::screenshot::take_screenshot_with_preset
+            services::screenshot::take_screenshot_with_preset,
+            services::keybinds::get_used_keybinds,
+            services::keybinds::enable_keybinds,
+            services::keybinds::disable_keybinds,
+            services::preset_triggers::take_triggered_screenshot
         ])
         .setup(|app| {
             let stores = match services::init_stores(app.handle()) {
@@ -127,6 +136,10 @@ pub fn run() {
                 Err(error) => exit_on_startup_error(error),
             };
             app.manage(stores);
+            app.manage(services::keybinds::KeybindService::new(
+                app.handle().clone(),
+            ));
+            app.manage(services::preset_triggers::TriggeredScreenshots::new());
 
             let preferences = {
                 let stores = app.state::<services::Stores>();
@@ -138,6 +151,11 @@ pub fn run() {
             if let Err(error) = theme::apply_theme(app.handle(), preferences.is_dark_mode) {
                 exit_on_startup_error(error);
             }
+
+            let keybind_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                services::presets::register_preset_keybinds(&keybind_handle).await;
+            });
 
             let handle = app.handle().clone();
 

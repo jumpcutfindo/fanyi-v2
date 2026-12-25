@@ -1,4 +1,6 @@
+pub mod keybinds;
 pub mod preferences;
+pub mod preset_triggers;
 pub mod presets;
 pub mod screenshot;
 mod storage;
