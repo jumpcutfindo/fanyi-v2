@@ -42,3 +42,8 @@ export type ScreenshotPreset =
   | CustomScreenshotPreset;
 
 export type AddScreenshotPresetPayload = Omit<CustomScreenshotPreset, 'id'>;
+
+export interface TriggerScreenshotWithPresetPayload {
+  presetId: string;
+  token: string;
+}

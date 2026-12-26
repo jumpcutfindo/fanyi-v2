@@ -14,7 +14,18 @@ import {
   AddScreenshotPresetPayload,
   CustomScreenshotPreset,
   ScreenshotSource,
+  TriggerScreenshotWithPresetPayload,
 } from '@shared/types/screenshot';
+
+type TriggeredScreenshotBytes = Buffer | Uint8Array | ArrayBuffer;
+
+const pendingTriggeredScreenshots = new Map<string, TriggeredScreenshotBytes>();
+let triggeredScreenshotSequence = 0;
+
+function createTriggeredScreenshotToken(): string {
+  triggeredScreenshotSequence += 1;
+  return `triggered-${Date.now()}-${triggeredScreenshotSequence}`;
+}
 
 contextBridge.exposeInMainWorld('ipcRenderer', {
   on: (...args: Parameters<typeof ipcRenderer.on>) => {
@@ -61,6 +72,34 @@ contextBridge.exposeInMainWorld('api', {
   getUsedKeybinds: () => ipcRenderer.invoke('get-used-keybinds'),
   enableKeybinds: () => ipcRenderer.invoke('enable-keybinds'),
   disableKeybinds: () => ipcRenderer.invoke('disable-keybinds'),
+  onTriggerScreenshotWithPreset: (
+    listener: (payload: TriggerScreenshotWithPresetPayload) => void
+  ) => {
+    const handler = (
+      _event: IpcRendererEvent,
+      presetId: string,
+      buffer: TriggeredScreenshotBytes
+    ) => {
+      const token = createTriggeredScreenshotToken();
+      pendingTriggeredScreenshots.set(token, buffer);
+      listener({ presetId, token });
+    };
+    ipcRenderer.on('trigger-screenshot-with-preset', handler);
+
+    return () => {
+      ipcRenderer.removeListener('trigger-screenshot-with-preset', handler);
+    };
+  },
+  takeTriggeredScreenshot: async (token: string) => {
+    const screenshot = pendingTriggeredScreenshots.get(token);
+    pendingTriggeredScreenshots.delete(token);
+    if (!screenshot) {
+      throw new Error(
+        'triggered screenshot was not found or expired; trigger the preset again'
+      );
+    }
+    return screenshot;
+  },
 
   performOcrWithScreenshot: (buffer: Buffer): Promise<OcrResponse> =>
     ipcRenderer.invoke('perform-ocr-with-screenshot', buffer),

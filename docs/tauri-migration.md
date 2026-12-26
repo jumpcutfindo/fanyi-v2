@@ -5,7 +5,9 @@ React renderer and the Python OCR sidecar. Electron remains the shippable host
 until the cutover slice. Decisions are recorded in
 [adr/0001-tauri-host.md](./adr/0001-tauri-host.md); the planned OCR transport
 and dictionary port are in [adr/0002-ocr-transport.md](./adr/0002-ocr-transport.md)
-and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
+and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md), and the
+hotkey screenshot handoff is in
+[adr/0004-screenshot-handoff.md](./adr/0004-screenshot-handoff.md).
 
 ## Conventions for future slices
 
@@ -22,7 +24,31 @@ and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
   service shutdown work in that seam instead of adding per-service exit hooks.
 - Events are JSON-only. Return binary payloads (screenshots) via raw
   `tauri::ipc::Response` / request body or short-lived token handoff, never
-  event payloads or base64.
+  event payloads or base64. See
+  [adr/0004-screenshot-handoff.md](./adr/0004-screenshot-handoff.md) for the
+  hotkey screenshot handoff rationale.
+- Global shortcuts are Rust-owned through `tauri-plugin-global-shortcut` (no
+  `global-shortcut:*` capability). `services/keybinds.rs` is a generic runtime
+  keyed by opaque binding ids and callbacks; it knows nothing about presets or
+  storage. Presets remain the source of truth in `presets.json` and compose the
+  runtime: startup reads presets and registers each keybind callback, and
+  add/update/delete sync or roll back those bindings with the store write.
+  The renderer owns keybind formatting: `PresetEditor` captures canonical
+  accelerator tokens (`Control+Shift+A`, `Super+Space`, `Up`, literal
+  punctuation) and `PresetKeybindDisplay` maps them to friendly UI labels.
+  One-time presets migration converts legacy renderer strings (`Ctrl + Shift +
+  A`, `Meta + Space`) to that canonical format; the Rust runtime only parses
+  canonical accelerators through the plugin, with no key-name or modifier alias
+  table. Only plugin-supported keys are accepted, so combinations using `+` as
+  the main key or Electron-only accelerator aliases fail validation. Preset
+  shortcut triggers capture with xcap, store PNG bytes under a consume-once
+  token (60 s TTL, up to 16 pending), and emit
+  `trigger-screenshot-with-preset` with `presetId` + `token`; the renderer
+  fetches bytes via `take_triggered_screenshot`. Invalid stored keybinds are
+  logged and skipped at startup without blocking launch (only active bindings
+  appear in `get_used_keybinds`); add and update reject invalid or duplicate
+  shortcuts with a clear error. Disabling keybinds (while editing a preset)
+  unregisters custom shortcuts and enabling re-registers them idempotently.
 - Keep compatibility with Electron data and identifiers (`fanyi`,
   `preferences.json`/`presets.json` with `schemaVersion`, and local
   dictionaries under `<app_data_dir>/dictionaries`). Store migration is

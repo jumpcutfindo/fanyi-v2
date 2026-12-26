@@ -1,8 +1,12 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_store::Store;
 use uuid::Uuid;
 
+use crate::services::keybinds::{KeybindAction, KeybindService};
+use crate::services::screenshot_handoff::trigger_preset;
 use crate::services::storage::{self, Migration, Stores};
 
 pub const FILE_NAME: &str = "presets.json";
@@ -68,9 +72,80 @@ pub struct AddScreenshotPresetPayload {
     pub keybind: Option<String>,
 }
 
+fn canonicalize_legacy_keybind(raw: &str) -> String {
+    if raw.trim().is_empty() {
+        return raw.to_string();
+    }
+    raw.split('+')
+        .map(|token| canonical_legacy_token(token.trim()))
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+fn canonical_legacy_token(token: &str) -> String {
+    let upper = token.to_ascii_uppercase();
+    match upper.as_str() {
+        "CTRL" | "CONTROL" => "Control".to_string(),
+        "SHIFT" => "Shift".to_string(),
+        "ALT" | "OPTION" => "Alt".to_string(),
+        "META" | "SUPER" | "CMD" | "COMMAND" | "WIN" | "WINDOWS" => "Super".to_string(),
+        "COMMANDORCONTROL" | "CMDORCTRL" | "CMDORCONTROL" | "COMMANDORCTRL" => {
+            "CommandOrControl".to_string()
+        }
+        "SPACE" => "Space".to_string(),
+        "ENTER" => "Enter".to_string(),
+        "TAB" => "Tab".to_string(),
+        "ESC" | "ESCAPE" => "Escape".to_string(),
+        "BACKSPACE" => "Backspace".to_string(),
+        "DELETE" => "Delete".to_string(),
+        "INSERT" => "Insert".to_string(),
+        "HOME" => "Home".to_string(),
+        "END" => "End".to_string(),
+        "PAGEUP" => "PageUp".to_string(),
+        "PAGEDOWN" => "PageDown".to_string(),
+        "ARROWUP" | "UP" => "Up".to_string(),
+        "ARROWDOWN" | "DOWN" => "Down".to_string(),
+        "ARROWLEFT" | "LEFT" => "Left".to_string(),
+        "ARROWRIGHT" | "RIGHT" => "Right".to_string(),
+        "CAPSLOCK" => "Capslock".to_string(),
+        "NUMLOCK" => "Numlock".to_string(),
+        "SCROLLLOCK" => "Scrolllock".to_string(),
+        "PRINTSCREEN" => "PrintScreen".to_string(),
+        "PAUSE" | "PAUSEBREAK" => "Pause".to_string(),
+        _ => upper,
+    }
+}
+
+fn canonicalize_stored_keybinds(document: &mut serde_json::Map<String, serde_json::Value>) -> bool {
+    let Some(presets) = document
+        .get_mut(PRESETS_KEY)
+        .and_then(serde_json::Value::as_array_mut)
+    else {
+        return false;
+    };
+
+    let mut changed = false;
+    for preset in presets {
+        let Some(object) = preset.as_object_mut() else {
+            continue;
+        };
+        let Some(serde_json::Value::String(keybind)) = object.get_mut("keybind") else {
+            continue;
+        };
+        let canonical = canonicalize_legacy_keybind(keybind);
+        if canonical != *keybind {
+            *keybind = canonical;
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// Validates an Electron/Tauri presets document and adds `schemaVersion` when
-/// it is missing. Malformed JSON or missing/invalid fields return an error so
-/// startup fails without overwriting existing presets.
+/// it is missing. Legacy renderer-native keybinds are normalized once to the
+/// canonical accelerator format used by the renderer and shortcut runtime.
+/// Malformed JSON or missing/invalid fields return an error so startup fails
+/// without overwriting existing presets.
 pub fn migrate(existing: Option<&[u8]>) -> Result<Migration, String> {
     let Some(bytes) = existing else {
         let mut document = serde_json::Map::new();
@@ -91,8 +166,9 @@ pub fn migrate(existing: Option<&[u8]>) -> Result<Migration, String> {
     serde_json::from_value::<Vec<CustomScreenshotPreset>>(raw_presets.clone())
         .map_err(|error| format!("{FILE_NAME}: invalid `{PRESETS_KEY}`: {error}"))?;
 
-    let needs_save = !has_schema_version;
-    if needs_save {
+    let keybinds_changed = canonicalize_stored_keybinds(&mut document);
+    let needs_save = !has_schema_version || keybinds_changed;
+    if !has_schema_version {
         storage::stamp_schema_version(&mut document);
     }
 
@@ -141,8 +217,8 @@ pub fn add_preset(
     preset
 }
 
-/// Replaces a preset by id. Returns the previous preset so future keybind
-/// slices can unregister/register shortcuts at the command seam.
+/// Replaces a preset by id. Returns the previous preset so callers can roll
+/// back a keybind sync if saving the store fails.
 pub fn replace_preset(
     presets: &mut [CustomScreenshotPreset],
     preset: CustomScreenshotPreset,
@@ -151,8 +227,8 @@ pub fn replace_preset(
     Some(std::mem::replace(existing, preset))
 }
 
-/// Removes a preset by id. Returns the removed preset for future keybind
-/// cleanup.
+/// Removes a preset by id. Returns the removed preset so callers can
+/// unregister or roll back its keybind.
 pub fn remove_preset(
     presets: &mut Vec<CustomScreenshotPreset>,
     id: &str,
@@ -168,41 +244,151 @@ pub fn get_screenshot_presets(
     read_presets(&stores.presets)
 }
 
+fn active_keybind(preset: &CustomScreenshotPreset) -> Option<&str> {
+    preset
+        .keybind
+        .as_deref()
+        .filter(|keybind| !keybind.trim().is_empty())
+}
+
+fn trigger_action(app: &AppHandle, preset: &CustomScreenshotPreset) -> KeybindAction {
+    let app = app.clone();
+    let preset = preset.clone();
+    Arc::new(move || {
+        let app = app.clone();
+        let preset = preset.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = trigger_preset(&app, &preset).await {
+                eprintln!("failed to trigger preset `{}`: {error}", preset.name);
+            }
+        });
+    })
+}
+
+/// Registers the preset's keybind with the generic keybind runtime, if any.
+fn register_preset_keybind(
+    app: &AppHandle,
+    keybinds: &KeybindService,
+    preset: &CustomScreenshotPreset,
+) -> Result<(), String> {
+    let Some(keybind) = active_keybind(preset) else {
+        return Ok(());
+    };
+    keybinds.register(&preset.id, keybind, trigger_action(app, preset))
+}
+
+/// Replaces the preset's registered keybind, removing it when cleared.
+fn replace_preset_keybind(
+    app: &AppHandle,
+    keybinds: &KeybindService,
+    preset: &CustomScreenshotPreset,
+) -> Result<(), String> {
+    let Some(keybind) = active_keybind(preset) else {
+        return keybinds.remove(&preset.id);
+    };
+    keybinds.replace(&preset.id, keybind, trigger_action(app, preset))
+}
+
+/// Rolls the runtime back to the previously stored preset binding.
+fn rollback_preset_keybind(
+    app: &AppHandle,
+    keybinds: &KeybindService,
+    previous: &CustomScreenshotPreset,
+) -> Result<(), String> {
+    keybinds.remove(&previous.id)?;
+    register_preset_keybind(app, keybinds, previous)
+}
+
 #[tauri::command]
-pub fn add_screenshot_preset(
+pub async fn add_screenshot_preset(
+    app: AppHandle,
     stores: State<'_, Stores>,
+    keybinds: State<'_, KeybindService>,
     preset: AddScreenshotPresetPayload,
 ) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
-    let _created = add_preset(&mut presets, preset);
-    // S2-4 seam: register `created.keybind` with the global shortcut service.
-    write_presets(&stores.presets, &presets)
+    let created = add_preset(&mut presets, preset);
+    register_preset_keybind(&app, &keybinds, &created)?;
+    if let Err(error) = write_presets(&stores.presets, &presets) {
+        if let Err(rollback_error) = keybinds.remove(&created.id) {
+            eprintln!(
+                "failed to roll back keybind for preset `{}`: {rollback_error}",
+                created.name
+            );
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[tauri::command]
-pub fn update_screenshot_preset(
+pub async fn update_screenshot_preset(
+    app: AppHandle,
     stores: State<'_, Stores>,
+    keybinds: State<'_, KeybindService>,
     preset: CustomScreenshotPreset,
 ) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
-    if let Some(previous) = replace_preset(&mut presets, preset) {
-        // S2-4 seam: unregister `previous.keybind` and register the updated
-        // preset's keybind.
-        let _ = previous;
-        write_presets(&stores.presets, &presets)?;
+    if let Some(previous) = replace_preset(&mut presets, preset.clone()) {
+        replace_preset_keybind(&app, &keybinds, &preset)?;
+        if let Err(error) = write_presets(&stores.presets, &presets) {
+            if let Err(rollback_error) = rollback_preset_keybind(&app, &keybinds, &previous) {
+                eprintln!(
+                    "failed to roll back keybind for preset `{}`: {rollback_error}",
+                    previous.name
+                );
+            }
+            return Err(error);
+        }
     }
     Ok(())
 }
 
 #[tauri::command]
-pub fn delete_screenshot_preset(stores: State<'_, Stores>, id: String) -> Result<(), String> {
+pub async fn delete_screenshot_preset(
+    app: AppHandle,
+    stores: State<'_, Stores>,
+    keybinds: State<'_, KeybindService>,
+    id: String,
+) -> Result<(), String> {
     let mut presets = read_presets(&stores.presets)?;
     if let Some(removed) = remove_preset(&mut presets, &id) {
-        // S2-4 seam: unregister `removed.keybind`.
-        let _ = removed;
-        write_presets(&stores.presets, &presets)?;
+        keybinds.remove(&removed.id)?;
+        if let Err(error) = write_presets(&stores.presets, &presets) {
+            if let Err(rollback_error) = register_preset_keybind(&app, &keybinds, &removed) {
+                eprintln!(
+                    "failed to roll back keybind for preset `{}`: {rollback_error}",
+                    removed.name
+                );
+            }
+            return Err(error);
+        }
     }
     Ok(())
+}
+
+/// Registers all stored preset keybinds at startup without aborting startup
+/// when one stored keybind is invalid or conflicts.
+pub async fn register_preset_keybinds(app: &AppHandle) {
+    let presets = {
+        let stores = app.state::<Stores>();
+        match read_presets(&stores.presets) {
+            Ok(presets) => presets,
+            Err(error) => {
+                eprintln!("failed to read presets for keybind registration: {error}");
+                return;
+            }
+        }
+    };
+    let keybinds = app.state::<KeybindService>();
+    for preset in &presets {
+        if let Err(error) = register_preset_keybind(app, &keybinds, preset) {
+            eprintln!(
+                "failed to register keybind for preset `{}`: {error}",
+                preset.name
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -229,7 +415,7 @@ mod tests {
                     height: 900,
                 }),
             },
-            keybind: Some("Ctrl + Shift + A".to_string()),
+            keybind: Some("Control+Shift+A".to_string()),
         }
     }
 
@@ -249,7 +435,7 @@ mod tests {
     }
 
     #[test]
-    fn when_migrating_electron_presets_then_schema_version_is_added_and_presets_preserved() {
+    fn when_migrating_electron_presets_then_schema_version_and_canonical_keybind_are_added() {
         let electron_fixture = br#"{
             "presets": [
                 {
@@ -273,6 +459,7 @@ mod tests {
 
         let mut expected = original.clone();
         expected["schemaVersion"] = serde_json::json!(SCHEMA_VERSION);
+        expected["presets"][0]["keybind"] = serde_json::json!("Control+Shift+A");
         assert!(migration.needs_save);
         assert_eq!(document, expected);
         assert_eq!(
@@ -282,8 +469,38 @@ mod tests {
     }
 
     #[test]
+    fn when_migrating_legacy_keybinds_then_tokens_are_canonicalized() {
+        let legacy = br#"{
+            "schemaVersion": 1,
+            "presets": [
+                {
+                    "id": "first",
+                    "name": "First",
+                    "description": "",
+                    "options": { "type": "screen", "sourceId": "screen:0" },
+                    "keybind": "Meta + Space"
+                },
+                {
+                    "id": "second",
+                    "name": "Second",
+                    "description": "",
+                    "options": { "type": "screen", "sourceId": "screen:0" },
+                    "keybind": "Ctrl + Shift + ;"
+                }
+            ]
+        }"#;
+
+        let migration = migrate(Some(legacy)).expect("legacy keybinds should migrate");
+        let document = serde_json::Value::Object(migration.document);
+
+        assert!(migration.needs_save);
+        assert_eq!(document["presets"][0]["keybind"], "Super+Space");
+        assert_eq!(document["presets"][1]["keybind"], "Control+Shift+;");
+    }
+
+    #[test]
     fn when_migrating_the_same_presets_twice_then_it_is_idempotent() {
-        let original = br#"{"presets":[]}"#;
+        let original = br#"{"presets":[{"id":"first","name":"First","description":"","options":{"type":"screen","sourceId":"screen:0"},"keybind":"Meta + Space"}]}"#;
         let first = migrate(Some(original)).expect("electron fixture should migrate");
         let migrated_bytes = serde_json::to_vec(&serde_json::Value::Object(first.document))
             .expect("migrated document should serialize");
