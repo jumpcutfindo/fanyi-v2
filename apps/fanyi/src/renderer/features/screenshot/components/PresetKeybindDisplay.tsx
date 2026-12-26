@@ -1,3 +1,5 @@
+import { keybindDisplayTokens } from '@renderer/utils/keybind.util';
+
 interface PresetKeybindDisplayProps {
   keybind?: string;
 }
@@ -5,13 +7,7 @@ interface PresetKeybindDisplayProps {
 export function PresetKeybindDisplay({ keybind }: PresetKeybindDisplayProps) {
   if (!keybind) return null;
 
-  const keys = keybind.split(' + ').map((k) => {
-    if (k === 'Meta') {
-      return '⌘';
-    }
-
-    return k;
-  });
+  const keys = keybindDisplayTokens(keybind);
 
   return (
     <span className="flex flex-row gap-1">

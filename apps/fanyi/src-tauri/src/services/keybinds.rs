@@ -32,13 +32,6 @@ impl ShortcutBackend for TauriShortcutBackend {
     }
 }
 
-/// Normalized accelerator string and the parsed plugin shortcut.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NormalizedKeybind {
-    pub accelerator: String,
-    pub shortcut: Shortcut,
-}
-
 #[derive(Clone)]
 struct KeybindEntry {
     binding_id: String,
@@ -89,7 +82,7 @@ impl KeybindService {
     /// Registers a keybind under an opaque binding id, rejecting invalid or
     /// duplicate shortcuts before anything is persisted by the caller.
     pub fn register(&self, id: &str, raw: &str, action: KeybindAction) -> Result<(), String> {
-        let normalized = normalize_keybind(raw)?;
+        let shortcut = parse_keybind(raw)?;
         let _operation = self
             .operations
             .lock()
@@ -100,7 +93,7 @@ impl KeybindService {
             if state.entries.iter().any(|entry| entry.binding_id == id) {
                 return Err(format!("keybind binding `{id}` is already registered"));
             }
-            if find_conflict(&state.entries, id, raw, normalized.shortcut).is_some() {
+            if find_conflict(&state.entries, id, raw, shortcut).is_some() {
                 return Err(format!("Keybind {raw} is already in use"));
             }
 
@@ -108,7 +101,7 @@ impl KeybindService {
             state.entries.push(KeybindEntry {
                 binding_id: id.to_string(),
                 stored: raw.to_string(),
-                shortcut: normalized.shortcut,
+                shortcut,
                 registered: !disabled,
                 action,
             });
@@ -119,7 +112,7 @@ impl KeybindService {
             return Ok(());
         }
 
-        if let Err(error) = self.backend.register(normalized.shortcut) {
+        if let Err(error) = self.backend.register(shortcut) {
             let mut state = self.state.lock().expect("keybind state lock poisoned");
             state.entries.retain(|entry| entry.binding_id != id);
             return Err(format!("failed to register keybind `{raw}`: {error}"));
@@ -130,8 +123,7 @@ impl KeybindService {
 
     /// Replaces the binding for an id, registering it if it did not exist.
     pub fn replace(&self, id: &str, raw: &str, action: KeybindAction) -> Result<(), String> {
-        let normalized = normalize_keybind(raw)?;
-        let shortcut = normalized.shortcut;
+        let shortcut = parse_keybind(raw)?;
         let _operation = self
             .operations
             .lock()
@@ -330,134 +322,12 @@ fn find_conflict<'a>(
     })
 }
 
-/// Converts a stored renderer keybind string into a plugin accelerator.
-pub fn normalize_keybind(raw: &str) -> Result<NormalizedKeybind, String> {
+fn parse_keybind(raw: &str) -> Result<Shortcut, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(format!("invalid keybind `{raw}`: keybind is empty"));
     }
-
-    let mut has_control = false;
-    let mut has_command_or_control = false;
-    let mut has_shift = false;
-    let mut has_alt = false;
-    let mut has_super = false;
-    let mut key = None;
-
-    for raw_token in trimmed.split('+') {
-        let token = raw_token.trim();
-        if token.is_empty() {
-            return Err(format!("invalid keybind `{raw}`: empty token around `+`"));
-        }
-        let upper = token.to_ascii_uppercase();
-
-        match upper.as_str() {
-            "CTRL" | "CONTROL" => {
-                ensure_no_key(key.is_some(), raw, token)?;
-                has_control = true;
-            }
-            "SHIFT" => {
-                ensure_no_key(key.is_some(), raw, token)?;
-                has_shift = true;
-            }
-            "ALT" | "OPTION" => {
-                ensure_no_key(key.is_some(), raw, token)?;
-                has_alt = true;
-            }
-            "META" | "SUPER" | "CMD" | "COMMAND" | "WIN" | "WINDOWS" => {
-                ensure_no_key(key.is_some(), raw, token)?;
-                has_super = true;
-            }
-            "COMMANDORCONTROL" | "CMDORCTRL" | "CMDORCONTROL" | "COMMANDORCTRL" => {
-                ensure_no_key(key.is_some(), raw, token)?;
-                has_command_or_control = true;
-            }
-            _ => {
-                if key.is_some() {
-                    return Err(format!(
-                        "invalid keybind `{raw}`: expected exactly one non-modifier key"
-                    ));
-                }
-                key = Some(key_name(&upper));
-            }
-        }
-    }
-
-    let key = key.ok_or_else(|| {
-        format!("invalid keybind `{raw}`: expected modifier keys followed by one non-modifier key")
-    })?;
-
-    let mut parts = Vec::with_capacity(6);
-    if has_control {
-        parts.push("Control".to_string());
-    }
-    if has_command_or_control {
-        parts.push("CommandOrControl".to_string());
-    }
-    if has_alt {
-        parts.push("Alt".to_string());
-    }
-    if has_shift {
-        parts.push("Shift".to_string());
-    }
-    if has_super {
-        parts.push("Super".to_string());
-    }
-    parts.push(key);
-
-    let accelerator = parts.join("+");
-    let shortcut = Shortcut::from_str(&accelerator)
-        .map_err(|error| format!("unsupported keybind `{raw}`: {error}"))?;
-    Ok(NormalizedKeybind {
-        accelerator,
-        shortcut,
-    })
-}
-
-fn ensure_no_key(has_key: bool, raw: &str, token: &str) -> Result<(), String> {
-    if has_key {
-        return Err(format!(
-            "invalid keybind `{raw}`: modifier `{token}` must come before the key"
-        ));
-    }
-    Ok(())
-}
-
-fn key_name(upper: &str) -> String {
-    match upper {
-        "SPACE" => "Space".to_string(),
-        "ENTER" => "Enter".to_string(),
-        "TAB" => "Tab".to_string(),
-        "ESC" | "ESCAPE" => "Escape".to_string(),
-        "BACKSPACE" => "Backspace".to_string(),
-        "DELETE" => "Delete".to_string(),
-        "INSERT" => "Insert".to_string(),
-        "HOME" => "Home".to_string(),
-        "END" => "End".to_string(),
-        "PAGEUP" => "PageUp".to_string(),
-        "PAGEDOWN" => "PageDown".to_string(),
-        "UP" | "ARROWUP" => "ArrowUp".to_string(),
-        "DOWN" | "ARROWDOWN" => "ArrowDown".to_string(),
-        "LEFT" | "ARROWLEFT" => "ArrowLeft".to_string(),
-        "RIGHT" | "ARROWRIGHT" => "ArrowRight".to_string(),
-        "CAPSLOCK" => "CapsLock".to_string(),
-        "NUMLOCK" => "NumLock".to_string(),
-        "SCROLLLOCK" => "ScrollLock".to_string(),
-        "PRINTSCREEN" => "PrintScreen".to_string(),
-        "PAUSE" | "PAUSEBREAK" => "Pause".to_string(),
-        ";" => "Semicolon".to_string(),
-        "," => "Comma".to_string(),
-        "." => "Period".to_string(),
-        "/" => "Slash".to_string(),
-        "\\" => "Backslash".to_string(),
-        "[" => "BracketLeft".to_string(),
-        "]" => "BracketRight".to_string(),
-        "'" => "Quote".to_string(),
-        "`" => "Backquote".to_string(),
-        "-" => "Minus".to_string(),
-        "=" => "Equal".to_string(),
-        _ => upper.to_string(),
-    }
+    Shortcut::from_str(trimmed).map_err(|error| format!("unsupported keybind `{raw}`: {error}"))
 }
 
 /// Handles a plugin shortcut event by invoking the binding's action.
@@ -497,7 +367,7 @@ mod tests {
 
     use tauri_plugin_global_shortcut::Shortcut;
 
-    use super::{normalize_keybind, KeybindAction, KeybindService, ShortcutBackend};
+    use super::{KeybindAction, KeybindService, ShortcutBackend};
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum BackendCall {
@@ -574,7 +444,7 @@ mod tests {
     }
 
     fn shortcut(raw: &str) -> Shortcut {
-        normalize_keybind(raw).expect("valid test keybind").shortcut
+        raw.parse().expect("valid test keybind")
     }
 
     fn tracking_action(counter: &Arc<AtomicUsize>) -> KeybindAction {
@@ -589,17 +459,18 @@ mod tests {
         let (service, backend) = fake_service();
         let counter = Arc::new(AtomicUsize::new(0));
         service
-            .register("first", "Ctrl + Shift + A", tracking_action(&counter))
+            .register("first", "Control+Shift+A", tracking_action(&counter))
             .expect("first keybind should register");
 
-        let same_raw = service.register("second", "Ctrl + Shift + A", tracking_action(&counter));
-        let same_shortcut = service.register("third", "Ctrl+Shift+A", tracking_action(&counter));
+        let same_raw = service.register("second", "Control+Shift+A", tracking_action(&counter));
+        let same_shortcut =
+            service.register("third", "Control + Shift + A", tracking_action(&counter));
 
         assert!(same_raw.is_err());
         assert!(same_shortcut.is_err());
         assert_eq!(
             backend.calls(),
-            vec![BackendCall::Register(shortcut("Ctrl + Shift + A"))]
+            vec![BackendCall::Register(shortcut("Control+Shift+A"))]
         );
     }
 
@@ -608,27 +479,27 @@ mod tests {
         let (service, backend) = fake_service();
         let counter = Arc::new(AtomicUsize::new(0));
         service
-            .register("mail", "Ctrl + Shift + A", tracking_action(&counter))
+            .register("mail", "Control+Shift+A", tracking_action(&counter))
             .expect("initial keybind should register");
 
         service
-            .replace("mail", "Ctrl + Alt + B", tracking_action(&counter))
+            .replace("mail", "Control+Alt+B", tracking_action(&counter))
             .expect("replacement should register");
 
         let action = service
-            .action_for_shortcut(&shortcut("Ctrl + Alt + B"))
+            .action_for_shortcut(&shortcut("Control+Alt+B"))
             .expect("new action should be available");
         action();
         assert_eq!(counter.load(Ordering::Relaxed), 1);
         assert!(service
-            .action_for_shortcut(&shortcut("Ctrl + Shift + A"))
+            .action_for_shortcut(&shortcut("Control+Shift+A"))
             .is_none());
         assert_eq!(
             backend.calls(),
             vec![
-                BackendCall::Register(shortcut("Ctrl + Shift + A")),
-                BackendCall::Unregister(shortcut("Ctrl + Shift + A")),
-                BackendCall::Register(shortcut("Ctrl + Alt + B")),
+                BackendCall::Register(shortcut("Control+Shift+A")),
+                BackendCall::Unregister(shortcut("Control+Shift+A")),
+                BackendCall::Register(shortcut("Control+Alt+B")),
             ]
         );
     }
@@ -638,23 +509,23 @@ mod tests {
         let (service, backend) = fake_service();
         let counter = Arc::new(AtomicUsize::new(0));
         service
-            .register("mail", "Ctrl + Shift + A", tracking_action(&counter))
+            .register("mail", "Control+Shift+A", tracking_action(&counter))
             .expect("initial keybind should register");
         backend.fail_next_register();
 
-        let result = service.replace("mail", "Ctrl + Alt + B", tracking_action(&counter));
+        let result = service.replace("mail", "Control+Alt+B", tracking_action(&counter));
 
         assert!(result.is_err());
         assert!(service
-            .action_for_shortcut(&shortcut("Ctrl + Shift + A"))
+            .action_for_shortcut(&shortcut("Control+Shift+A"))
             .is_some());
         assert_eq!(
             backend.calls(),
             vec![
-                BackendCall::Register(shortcut("Ctrl + Shift + A")),
-                BackendCall::Unregister(shortcut("Ctrl + Shift + A")),
-                BackendCall::Register(shortcut("Ctrl + Alt + B")),
-                BackendCall::Register(shortcut("Ctrl + Shift + A")),
+                BackendCall::Register(shortcut("Control+Shift+A")),
+                BackendCall::Unregister(shortcut("Control+Shift+A")),
+                BackendCall::Register(shortcut("Control+Alt+B")),
+                BackendCall::Register(shortcut("Control+Shift+A")),
             ]
         );
     }
@@ -665,11 +536,11 @@ mod tests {
         let counter = Arc::new(AtomicUsize::new(0));
         backend.fail_next_register();
 
-        let result = service.register("mail", "Ctrl + Shift + A", tracking_action(&counter));
+        let result = service.register("mail", "Control+Shift+A", tracking_action(&counter));
 
         assert!(result.is_err());
         assert!(service
-            .action_for_shortcut(&shortcut("Ctrl + Shift + A"))
+            .action_for_shortcut(&shortcut("Control+Shift+A"))
             .is_none());
         assert!(service.used_keybinds().is_empty());
     }
@@ -679,26 +550,26 @@ mod tests {
         let (service, backend) = fake_service();
         let counter = Arc::new(AtomicUsize::new(0));
         service
-            .register("mail", "Ctrl + Shift + A", tracking_action(&counter))
+            .register("mail", "Control+Shift+A", tracking_action(&counter))
             .expect("initial keybind should register");
 
         service.disable();
         service.disable();
         assert!(service
-            .action_for_shortcut(&shortcut("Ctrl + Shift + A"))
+            .action_for_shortcut(&shortcut("Control+Shift+A"))
             .is_none());
         service.enable();
         service.enable();
 
         assert!(service
-            .action_for_shortcut(&shortcut("Ctrl + Shift + A"))
+            .action_for_shortcut(&shortcut("Control+Shift+A"))
             .is_some());
         assert_eq!(
             backend.calls(),
             vec![
-                BackendCall::Register(shortcut("Ctrl + Shift + A")),
-                BackendCall::Unregister(shortcut("Ctrl + Shift + A")),
-                BackendCall::Register(shortcut("Ctrl + Shift + A")),
+                BackendCall::Register(shortcut("Control+Shift+A")),
+                BackendCall::Unregister(shortcut("Control+Shift+A")),
+                BackendCall::Register(shortcut("Control+Shift+A")),
             ]
         );
     }
@@ -708,20 +579,20 @@ mod tests {
         let (service, backend) = fake_service();
         let counter = Arc::new(AtomicUsize::new(0));
         service
-            .register("mail", "Ctrl + Shift + A", tracking_action(&counter))
+            .register("mail", "Control+Shift+A", tracking_action(&counter))
             .expect("initial keybind should register");
 
         service.remove("mail").expect("remove should succeed");
 
         assert!(service
-            .action_for_shortcut(&shortcut("Ctrl + Shift + A"))
+            .action_for_shortcut(&shortcut("Control+Shift+A"))
             .is_none());
         assert!(service.used_keybinds().is_empty());
         assert_eq!(
             backend.calls(),
             vec![
-                BackendCall::Register(shortcut("Ctrl + Shift + A")),
-                BackendCall::Unregister(shortcut("Ctrl + Shift + A")),
+                BackendCall::Register(shortcut("Control+Shift+A")),
+                BackendCall::Unregister(shortcut("Control+Shift+A")),
             ]
         );
     }
@@ -731,7 +602,7 @@ mod tests {
         let (service, backend) = fake_service();
         let counter = Arc::new(AtomicUsize::new(0));
         service
-            .register("mail", "Ctrl + Shift + A", tracking_action(&counter))
+            .register("mail", "Control+Shift+A", tracking_action(&counter))
             .expect("initial keybind should register");
         backend.fail_next_unregister();
 
@@ -739,33 +610,20 @@ mod tests {
 
         assert!(result.is_err());
         assert!(service
-            .action_for_shortcut(&shortcut("Ctrl + Shift + A"))
+            .action_for_shortcut(&shortcut("Control+Shift+A"))
             .is_some());
-        assert_eq!(
-            service.used_keybinds(),
-            vec!["Ctrl + Shift + A".to_string()]
-        );
+        assert_eq!(service.used_keybinds(), vec!["Control+Shift+A".to_string()]);
     }
 
     #[test]
-    fn when_normalizing_ui_keybinds_then_aliases_and_spacing_are_mapped() {
-        let ctrl_shift = normalize_keybind("Ctrl + Shift + A").expect("valid keybind");
-        let meta_space = normalize_keybind("Meta + Space").expect("valid keybind");
-        let control_enter = normalize_keybind("control+enter").expect("valid keybind");
+    fn when_registering_an_unsupported_keybind_then_backend_is_not_called() {
+        let (service, backend) = fake_service();
+        let counter = Arc::new(AtomicUsize::new(0));
 
-        assert_eq!(ctrl_shift.accelerator, "Control+Shift+A");
-        assert_eq!(meta_space.accelerator, "Super+Space");
-        assert_eq!(control_enter.accelerator, "Control+Enter");
-    }
+        let result = service.register("mail", "Control+Hyper+K", tracking_action(&counter));
 
-    #[test]
-    fn when_normalizing_invalid_keybinds_then_clear_errors_are_returned() {
-        let missing_key = normalize_keybind("Ctrl + Shift").expect_err("modifier-only keybind");
-        let unsupported_key = normalize_keybind("Ctrl + Foo").expect_err("unknown key");
-        let empty_token = normalize_keybind("Ctrl + ").expect_err("empty token");
-
-        assert!(missing_key.contains("non-modifier key"));
-        assert!(unsupported_key.contains("unsupported keybind"));
-        assert!(empty_token.contains("empty token"));
+        assert!(result.is_err());
+        assert!(service.used_keybinds().is_empty());
+        assert!(backend.calls().is_empty());
     }
 }

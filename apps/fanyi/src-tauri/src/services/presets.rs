@@ -72,9 +72,80 @@ pub struct AddScreenshotPresetPayload {
     pub keybind: Option<String>,
 }
 
+fn canonicalize_legacy_keybind(raw: &str) -> String {
+    if raw.trim().is_empty() {
+        return raw.to_string();
+    }
+    raw.split('+')
+        .map(|token| canonical_legacy_token(token.trim()))
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+fn canonical_legacy_token(token: &str) -> String {
+    let upper = token.to_ascii_uppercase();
+    match upper.as_str() {
+        "CTRL" | "CONTROL" => "Control".to_string(),
+        "SHIFT" => "Shift".to_string(),
+        "ALT" | "OPTION" => "Alt".to_string(),
+        "META" | "SUPER" | "CMD" | "COMMAND" | "WIN" | "WINDOWS" => "Super".to_string(),
+        "COMMANDORCONTROL" | "CMDORCTRL" | "CMDORCONTROL" | "COMMANDORCTRL" => {
+            "CommandOrControl".to_string()
+        }
+        "SPACE" => "Space".to_string(),
+        "ENTER" => "Enter".to_string(),
+        "TAB" => "Tab".to_string(),
+        "ESC" | "ESCAPE" => "Escape".to_string(),
+        "BACKSPACE" => "Backspace".to_string(),
+        "DELETE" => "Delete".to_string(),
+        "INSERT" => "Insert".to_string(),
+        "HOME" => "Home".to_string(),
+        "END" => "End".to_string(),
+        "PAGEUP" => "PageUp".to_string(),
+        "PAGEDOWN" => "PageDown".to_string(),
+        "ARROWUP" | "UP" => "Up".to_string(),
+        "ARROWDOWN" | "DOWN" => "Down".to_string(),
+        "ARROWLEFT" | "LEFT" => "Left".to_string(),
+        "ARROWRIGHT" | "RIGHT" => "Right".to_string(),
+        "CAPSLOCK" => "Capslock".to_string(),
+        "NUMLOCK" => "Numlock".to_string(),
+        "SCROLLLOCK" => "Scrolllock".to_string(),
+        "PRINTSCREEN" => "PrintScreen".to_string(),
+        "PAUSE" | "PAUSEBREAK" => "Pause".to_string(),
+        _ => upper,
+    }
+}
+
+fn canonicalize_stored_keybinds(document: &mut serde_json::Map<String, serde_json::Value>) -> bool {
+    let Some(presets) = document
+        .get_mut(PRESETS_KEY)
+        .and_then(serde_json::Value::as_array_mut)
+    else {
+        return false;
+    };
+
+    let mut changed = false;
+    for preset in presets {
+        let Some(object) = preset.as_object_mut() else {
+            continue;
+        };
+        let Some(serde_json::Value::String(keybind)) = object.get_mut("keybind") else {
+            continue;
+        };
+        let canonical = canonicalize_legacy_keybind(keybind);
+        if canonical != *keybind {
+            *keybind = canonical;
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// Validates an Electron/Tauri presets document and adds `schemaVersion` when
-/// it is missing. Malformed JSON or missing/invalid fields return an error so
-/// startup fails without overwriting existing presets.
+/// it is missing. Legacy renderer-native keybinds are normalized once to the
+/// canonical accelerator format used by the renderer and shortcut runtime.
+/// Malformed JSON or missing/invalid fields return an error so startup fails
+/// without overwriting existing presets.
 pub fn migrate(existing: Option<&[u8]>) -> Result<Migration, String> {
     let Some(bytes) = existing else {
         let mut document = serde_json::Map::new();
@@ -95,8 +166,9 @@ pub fn migrate(existing: Option<&[u8]>) -> Result<Migration, String> {
     serde_json::from_value::<Vec<CustomScreenshotPreset>>(raw_presets.clone())
         .map_err(|error| format!("{FILE_NAME}: invalid `{PRESETS_KEY}`: {error}"))?;
 
-    let needs_save = !has_schema_version;
-    if needs_save {
+    let keybinds_changed = canonicalize_stored_keybinds(&mut document);
+    let needs_save = !has_schema_version || keybinds_changed;
+    if !has_schema_version {
         storage::stamp_schema_version(&mut document);
     }
 
@@ -343,7 +415,7 @@ mod tests {
                     height: 900,
                 }),
             },
-            keybind: Some("Ctrl + Shift + A".to_string()),
+            keybind: Some("Control+Shift+A".to_string()),
         }
     }
 
@@ -363,7 +435,7 @@ mod tests {
     }
 
     #[test]
-    fn when_migrating_electron_presets_then_schema_version_is_added_and_presets_preserved() {
+    fn when_migrating_electron_presets_then_schema_version_and_canonical_keybind_are_added() {
         let electron_fixture = br#"{
             "presets": [
                 {
@@ -387,6 +459,7 @@ mod tests {
 
         let mut expected = original.clone();
         expected["schemaVersion"] = serde_json::json!(SCHEMA_VERSION);
+        expected["presets"][0]["keybind"] = serde_json::json!("Control+Shift+A");
         assert!(migration.needs_save);
         assert_eq!(document, expected);
         assert_eq!(
@@ -396,8 +469,38 @@ mod tests {
     }
 
     #[test]
+    fn when_migrating_legacy_keybinds_then_tokens_are_canonicalized() {
+        let legacy = br#"{
+            "schemaVersion": 1,
+            "presets": [
+                {
+                    "id": "first",
+                    "name": "First",
+                    "description": "",
+                    "options": { "type": "screen", "sourceId": "screen:0" },
+                    "keybind": "Meta + Space"
+                },
+                {
+                    "id": "second",
+                    "name": "Second",
+                    "description": "",
+                    "options": { "type": "screen", "sourceId": "screen:0" },
+                    "keybind": "Ctrl + Shift + ;"
+                }
+            ]
+        }"#;
+
+        let migration = migrate(Some(legacy)).expect("legacy keybinds should migrate");
+        let document = serde_json::Value::Object(migration.document);
+
+        assert!(migration.needs_save);
+        assert_eq!(document["presets"][0]["keybind"], "Super+Space");
+        assert_eq!(document["presets"][1]["keybind"], "Control+Shift+;");
+    }
+
+    #[test]
     fn when_migrating_the_same_presets_twice_then_it_is_idempotent() {
-        let original = br#"{"presets":[]}"#;
+        let original = br#"{"presets":[{"id":"first","name":"First","description":"","options":{"type":"screen","sourceId":"screen:0"},"keybind":"Meta + Space"}]}"#;
         let first = migrate(Some(original)).expect("electron fixture should migrate");
         let migrated_bytes = serde_json::to_vec(&serde_json::Value::Object(first.document))
             .expect("migrated document should serialize");

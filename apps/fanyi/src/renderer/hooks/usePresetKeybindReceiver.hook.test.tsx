@@ -49,7 +49,7 @@ beforeEach(() => {
       sourceId: 'screen:0',
       crop: { x: 0, y: 0, width: 800, height: 600 },
     },
-    keybind: 'Ctrl + Shift + M',
+    keybind: 'Control+Shift+M',
   };
   takeTriggeredScreenshot = vi.fn().mockResolvedValue(png.buffer);
   window.api = {

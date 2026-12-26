@@ -29,14 +29,16 @@ and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
   storage. Presets remain the source of truth in `presets.json` and compose the
   runtime: startup reads presets and registers each keybind callback, and
   add/update/delete sync or roll back those bindings with the store write.
-  Stored keybind strings stay renderer-native (`Ctrl + Shift + A`,
-  `Meta + Space`); Rust strips spacing and maps `Ctrl` to `Control`,
-  `Meta`/`Cmd`/`Command` to the plugin's `Super` (Windows key on Windows,
-  Command on macOS), and canonical named keys (`Space`, `Enter`, punctuation)
-  to plugin accelerator names. Only plugin-supported keys are accepted, so
-  combinations using `+` as the main key or Electron-only accelerator aliases
-  fail validation. Preset shortcut triggers capture with xcap, store PNG bytes
-  under a consume-once token (60 s TTL, up to 16 pending), and emit
+  The renderer owns keybind formatting: `PresetEditor` captures canonical
+  accelerator tokens (`Control+Shift+A`, `Super+Space`, `Up`, literal
+  punctuation) and `PresetKeybindDisplay` maps them to friendly UI labels.
+  One-time presets migration converts legacy renderer strings (`Ctrl + Shift +
+  A`, `Meta + Space`) to that canonical format; the Rust runtime only parses
+  canonical accelerators through the plugin, with no key-name or modifier alias
+  table. Only plugin-supported keys are accepted, so combinations using `+` as
+  the main key or Electron-only accelerator aliases fail validation. Preset
+  shortcut triggers capture with xcap, store PNG bytes under a consume-once
+  token (60 s TTL, up to 16 pending), and emit
   `trigger-screenshot-with-preset` with `presetId` + `token`; the renderer
   fetches bytes via `take_triggered_screenshot`. Invalid stored keybinds are
   logged and skipped at startup without blocking launch (only active bindings

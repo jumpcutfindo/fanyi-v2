@@ -31,6 +31,7 @@ import { useGetUsedKeybindsQuery } from '@renderer/features/screenshot/queries/g
 import { useUpdateScreenshotPresetMutation } from '@renderer/features/screenshot/queries/updateScreenshotPreset.mutation';
 import { useScreenshotStore } from '@renderer/stores/useScreenshotStore';
 import { useTabStore } from '@renderer/stores/useTabStore';
+import { keybindFromEvent } from '@renderer/utils/keybind.util';
 
 interface PresetEditorProps {
   mode: 'create' | 'edit';
@@ -437,33 +438,7 @@ function KeybindInput({ keybind, setKeybind }: KeybindInputProps) {
       // Prevent default browser behavior for common keybinds
       // to ensure our component captures the event.
       e.preventDefault();
-
-      // Use a Set to store unique key parts and maintain order.
-      // The Set automatically handles duplicates.
-      const keys = new Set<string>();
-
-      // Add modifier keys if they are pressed.
-      if (e.ctrlKey) keys.add('Ctrl');
-      if (e.shiftKey) keys.add('Shift');
-      if (e.altKey) keys.add('Alt');
-      if (e.metaKey) keys.add('Meta');
-
-      // Get the key name. We check for a few special cases.
-      let keyName = e.key;
-      if (keyName === ' ') keyName = 'Space';
-      if (keyName === 'Enter') keyName = 'Enter';
-
-      // Ensure the key is not a modifier itself and is not a special key like Tab.
-      const isModifier = ['Control', 'Shift', 'Alt', 'Meta'].includes(e.key);
-      if (!isModifier) {
-        // Capitalize the key name before adding it to the set.
-        keys.add(keyName.toUpperCase());
-      }
-
-      // Format the keybind string with a " + " separator.
-      const newKeybind = Array.from(keys).join(' + ');
-
-      setKeybind(newKeybind);
+      setKeybind(keybindFromEvent(e));
     },
     [setKeybind]
   );
