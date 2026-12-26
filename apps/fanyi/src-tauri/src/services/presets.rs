@@ -6,7 +6,7 @@ use tauri_plugin_store::Store;
 use uuid::Uuid;
 
 use crate::services::keybinds::{KeybindAction, KeybindService};
-use crate::services::preset_triggers::trigger_preset;
+use crate::services::screenshot_handoff::trigger_preset;
 use crate::services::storage::{self, Migration, Stores};
 
 pub const FILE_NAME: &str = "presets.json";

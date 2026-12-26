@@ -5,7 +5,9 @@ React renderer and the Python OCR sidecar. Electron remains the shippable host
 until the cutover slice. Decisions are recorded in
 [adr/0001-tauri-host.md](./adr/0001-tauri-host.md); the planned OCR transport
 and dictionary port are in [adr/0002-ocr-transport.md](./adr/0002-ocr-transport.md)
-and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
+and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md), and the
+hotkey screenshot handoff is in
+[adr/0004-screenshot-handoff.md](./adr/0004-screenshot-handoff.md).
 
 ## Conventions for future slices
 
@@ -22,7 +24,9 @@ and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md).
   service shutdown work in that seam instead of adding per-service exit hooks.
 - Events are JSON-only. Return binary payloads (screenshots) via raw
   `tauri::ipc::Response` / request body or short-lived token handoff, never
-  event payloads or base64.
+  event payloads or base64. See
+  [adr/0004-screenshot-handoff.md](./adr/0004-screenshot-handoff.md) for the
+  hotkey screenshot handoff rationale.
 - Global shortcuts are Rust-owned through `tauri-plugin-global-shortcut` (no
   `global-shortcut:*` capability). `services/keybinds.rs` is a generic runtime
   keyed by opaque binding ids and callbacks; it knows nothing about presets or

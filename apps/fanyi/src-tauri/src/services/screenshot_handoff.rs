@@ -1,3 +1,9 @@
+//! Short-lived handoff of hotkey-triggered screenshots from Rust to the
+//! renderer: capture, store PNG bytes under a consume-once token, emit
+//! `{ presetId, token }` as JSON, and serve raw bytes through
+//! `take_triggered_screenshot`. This is not a processing queue; see
+//! `docs/adr/0004-screenshot-handoff.md`.
+
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

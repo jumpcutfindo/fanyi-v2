@@ -128,7 +128,7 @@ pub fn run() {
             services::keybinds::get_used_keybinds,
             services::keybinds::enable_keybinds,
             services::keybinds::disable_keybinds,
-            services::preset_triggers::take_triggered_screenshot
+            services::screenshot_handoff::take_triggered_screenshot
         ])
         .setup(|app| {
             let stores = match services::init_stores(app.handle()) {
@@ -139,7 +139,7 @@ pub fn run() {
             app.manage(services::keybinds::KeybindService::new(
                 app.handle().clone(),
             ));
-            app.manage(services::preset_triggers::TriggeredScreenshots::new());
+            app.manage(services::screenshot_handoff::TriggeredScreenshots::new());
 
             let preferences = {
                 let stores = app.state::<services::Stores>();
