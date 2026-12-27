@@ -2,6 +2,12 @@ import { DictionaryEntry } from '@shared/types/dictionary';
 
 export type OcrStatus = 'startup' | 'available' | 'unavailable' | 'shutdown';
 
+/** Protocol version required in the sidecar's `model_ready` handshake. */
+export const OCR_PROTOCOL_VERSION = 2;
+export const OCR_LINE_PREFIX = '@fanyi:';
+export const OCR_PROTOCOL_REBUILD_HINT =
+  'rebuild the OCR sidecar with `pnpm --filter python-ocr build`';
+
 interface OcrResultItem {
   coordinates: number[][];
   text: string;
@@ -20,6 +26,7 @@ export interface OcrResponse {
 
 interface IncomingModelReadyPayload {
   action: 'model_ready';
+  protocol: number;
 }
 
 interface IncomingOcrResultPayload {

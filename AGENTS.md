@@ -13,9 +13,9 @@ English. It is a pnpm monorepo with two apps:
   `src-tauri` is a Tauri 2 scaffold for the Stage 2 migration; Electron remains
   the shippable host.
 - `apps/python-ocr` — Python 3.11 OCR sidecar (PaddleOCR + jieba), managed with
-  `uv` and packaged with PyInstaller into `fanyi_ocr`. It talks to the Electron
-  main process over extra stdio pipes (fds 3/4, logs on 5) using
-  newline-delimited JSON.
+  `uv` and packaged with PyInstaller into `fanyi_ocr`. It talks to the host
+  over newline-delimited JSON on stdin/stdout (data lines prefixed with
+  `@fanyi:` and a protocol version in `model_ready`) with JSON logs on stderr.
 
 Start at [docs/README.md](docs/README.md) for the map of docs; the rules below
 are the non-negotiables.

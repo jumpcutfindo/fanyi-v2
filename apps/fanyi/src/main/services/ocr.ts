@@ -2,30 +2,27 @@ import { execFile, spawn } from 'child_process';
 import fs from 'fs';
 import type { ChildProcess } from 'node:child_process';
 import path from 'node:path';
-import Stream from 'node:stream';
+import type Stream from 'node:stream';
 import { app } from 'electron';
 import { v4 as uuidv4 } from 'uuid';
+import {
+  LineFramer,
+  parseOcrProtocolLine,
+  protocolMismatchMessage,
+} from './ocr-protocol';
 
 import {
-  IncomingDataPayload,
   IncomingLogPayload,
+  OCR_PROTOCOL_REBUILD_HINT,
+  OCR_PROTOCOL_VERSION,
   OcrCommandPayload,
   OcrResult,
   OcrStatus,
 } from '@shared/types/ocr';
 import { logger } from '@main/logger';
 
-enum FileDescriptors {
-  DATA_OUT = 3,
-  DATA_IN = 4,
-  LOGS = 5,
-}
-
-let pythonOcr: ChildProcess | null;
-
-let logStream: Stream.Readable,
-  outgoingDataStream: Stream.Writable,
-  incomingDataStream: Stream.Readable;
+let pythonOcr: ChildProcess | null = null;
+let stdinStream: Stream.Writable | null = null;
 
 let ocrStatus: OcrStatus = 'startup';
 
@@ -36,11 +33,15 @@ const ocrStatusListeners = new Set<OcrStatusListener>();
 let resolveOcrInitialization: (() => void) | null = null;
 let ocrInitialization: Promise<void> | null = null;
 
+// The model takes a while to load; an old sidecar that never reports the
+// protocol version must still fail with a rebuild hint instead of hanging.
+const OCR_HANDSHAKE_TIMEOUT_MS = 120000;
+
 const OCR_SHUTDOWN_TIMEOUT_MS = 3000;
 
 // A single OCR request should finish well within this window. It exists so a
-// dropped response cannot leave the request promise, its data listener and the
-// temp image pending forever.
+// dropped response cannot leave the request promise and the temp image pending
+// forever.
 const OCR_REQUEST_TIMEOUT_MS = 30000;
 
 // The OCR process holds a large model in memory, so it is stopped once it has
@@ -52,6 +53,22 @@ let idleShutdownTimer: NodeJS.Timeout | null = null;
 // Number of OCR requests currently waiting on a response. The idle timer must
 // never stop the process while this is non-zero.
 let inFlightOcrRequests = 0;
+
+let handshakePromise: Promise<void> | null = null;
+let resolveHandshake: (() => void) | null = null;
+let handshakeSettled = false;
+let handshakeError: string | null = null;
+let handshakeTimer: NodeJS.Timeout | null = null;
+
+interface ActiveRequest {
+  id: number;
+  resolve: (result: OcrResult) => void;
+  reject: (error: Error) => void;
+}
+
+let activeRequest: ActiveRequest | null = null;
+let requestSequence = 0;
+let requestQueue: Promise<void> = Promise.resolve();
 
 /**
  * Subscribes to OCR status changes. Returns a function that unsubscribes.
@@ -149,7 +166,7 @@ async function handleIdleShutdown() {
  * instead of failing.
  */
 function waitForOcrInitialization(): Promise<void> {
-  if (pythonOcr && incomingDataStream && outgoingDataStream) {
+  if (pythonOcr && stdinStream) {
     return Promise.resolve();
   }
 
@@ -163,6 +180,9 @@ function waitForOcrInitialization(): Promise<void> {
 }
 
 function getPythonExecutablePath(): string {
+  const executableName =
+    process.platform === 'win32' ? 'fanyi_ocr.exe' : 'fanyi_ocr';
+
   // In development, the executable is in the pyinstaller dist folder
   if (process.env.NODE_ENV === 'development') {
     return path.join(
@@ -171,13 +191,11 @@ function getPythonExecutablePath(): string {
       '..',
       'python-ocr',
       'dist',
-      'fanyi_ocr'
+      executableName
     );
   }
 
   // In a packaged app, the executable is in the resources path
-  const executableName =
-    process.platform === 'win32' ? 'fanyi_ocr.exe' : 'fanyi_ocr';
   return path.join(process.resourcesPath, executableName);
 }
 
@@ -192,62 +210,156 @@ function getPythonPublicPath(): string {
   return process.resourcesPath;
 }
 
-/**
- * Handles incoming data from the Python OCR process.
- */
-function handleIncomingData(data: string | Buffer<ArrayBufferLike>) {
-  try {
-    const payload = JSON.parse(data.toString('utf-8')) as IncomingDataPayload;
-
-    switch (payload.action) {
-      case 'model_ready':
-        logger.info('OCR model is ready to be used');
-        setOcrStatus('available');
-        break;
-      case 'ocr_result':
-        logger.info('Received OCR result from Python process');
-        // Handle OCR result if needed
-        break;
-      case 'error':
-        logger.error(`Error observed in OCR process: ${payload.message}`);
-        break;
-      default:
-        logger.warn(`Unknown action received from OCR process: ${payload}`);
-    }
-  } catch (e) {
-    logger.error(`Failed to parse incoming data: ${e}`);
+function clearHandshakeTimer() {
+  if (handshakeTimer) {
+    clearTimeout(handshakeTimer);
+    handshakeTimer = null;
   }
 }
 
-/**
- * Handles incoming log data from the Python OCR process.
- */
-function handleIncomingLog(data: string | Buffer<ArrayBufferLike>) {
+function settleHandshake(error: string | null) {
+  if (handshakeSettled) {
+    return;
+  }
+
+  handshakeSettled = true;
+  handshakeError = error;
+  clearHandshakeTimer();
+  resolveHandshake?.();
+  resolveHandshake = null;
+}
+
+function beginHandshake() {
+  clearHandshakeTimer();
+  handshakeSettled = false;
+  handshakeError = null;
+  handshakePromise = new Promise((resolve) => {
+    resolveHandshake = resolve;
+  });
+
+  handshakeTimer = setTimeout(() => {
+    failHandshake(
+      `OCR sidecar did not report a supported protocol within ${OCR_HANDSHAKE_TIMEOUT_MS} ms; ${OCR_PROTOCOL_REBUILD_HINT}`
+    );
+  }, OCR_HANDSHAKE_TIMEOUT_MS);
+  handshakeTimer.unref?.();
+}
+
+function failHandshake(message: string) {
+  if (handshakeSettled) {
+    return;
+  }
+
+  settleHandshake(message);
+  logger.error(message);
+  setOcrStatus('unavailable');
+
+  if (pythonOcr) {
+    void killProcessTree(pythonOcr);
+  }
+}
+
+function completeHandshake() {
+  if (handshakeSettled) {
+    return;
+  }
+
+  settleHandshake(null);
+  logger.info('OCR model is ready to be used');
+  setOcrStatus('available');
+}
+
+async function waitForOcrHandshake(): Promise<void> {
+  const promise = handshakePromise;
+
+  if (!promise) {
+    throw new Error('Python OCR service is not initialized or is closed.');
+  }
+
+  await promise;
+
+  if (handshakeError) {
+    throw new Error(handshakeError);
+  }
+}
+
+function rejectActiveRequest(error: Error) {
+  activeRequest?.reject(error);
+}
+
+function handleProtocolPayload(
+  payload: Extract<
+    ReturnType<typeof parseOcrProtocolLine>,
+    { kind: 'message' }
+  >['payload']
+) {
+  switch (payload.action) {
+    case 'model_ready':
+      if (payload.protocol !== OCR_PROTOCOL_VERSION) {
+        failHandshake(protocolMismatchMessage(payload.protocol));
+        return;
+      }
+      completeHandshake();
+      break;
+    case 'ocr_result':
+      logger.info('Received OCR result from Python process');
+      activeRequest?.resolve(payload.data);
+      break;
+    case 'error':
+      logger.error(`Error observed in OCR process: ${payload.message}`);
+      rejectActiveRequest(new Error(payload.message));
+      break;
+    default:
+      logger.warn('Unknown action received from OCR process');
+  }
+}
+
+function handleStdoutLine(line: string) {
+  const parsed = parseOcrProtocolLine(line);
+
+  if (parsed.kind === 'noise') {
+    return;
+  }
+
+  if (parsed.kind === 'invalid') {
+    logger.error(`Failed to parse OCR response: ${parsed.reason}`);
+    return;
+  }
+
+  handleProtocolPayload(parsed.payload);
+}
+
+function handleStderrLine(line: string) {
+  const trimmed = line.trim();
+
+  if (!trimmed) {
+    return;
+  }
+
   const ocrLogger = logger.scope('OCR');
 
-  const lines = data.toString('utf-8').trim().split('\n');
+  try {
+    const payload = JSON.parse(trimmed) as IncomingLogPayload;
 
-  for (const line of lines) {
-    try {
-      const payload = JSON.parse(line.trim()) as IncomingLogPayload;
-
-      switch (payload.type) {
-        case 'info':
-          ocrLogger.info(payload.message);
-          break;
-        case 'warn':
-          ocrLogger.warn(payload.message);
-          break;
-        case 'error':
-          ocrLogger.error(payload.message);
-          break;
-        case 'debug':
-          ocrLogger.debug(payload.message);
-          break;
-      }
-    } catch (e) {
-      logger.error(`Failed to parse incoming log data: ${e}`);
+    switch (payload.type) {
+      case 'info':
+        ocrLogger.info(payload.message);
+        break;
+      case 'warn':
+        ocrLogger.warn(payload.message);
+        break;
+      case 'error':
+        ocrLogger.error(payload.message);
+        break;
+      case 'debug':
+        ocrLogger.debug(payload.message);
+        break;
+      default:
+        ocrLogger.warn(trimmed);
     }
+  } catch {
+    // Native/Python output can appear on stderr; surface it instead of dropping.
+    ocrLogger.error(trimmed);
   }
 }
 
@@ -255,12 +367,31 @@ function handleIncomingLog(data: string | Buffer<ArrayBufferLike>) {
  * Sends a command to the Python OCR process.
  */
 export function sendCommand(command: OcrCommandPayload) {
-  if (!outgoingDataStream) {
+  if (!stdinStream) {
     throw new Error('Outgoing data stream is not initialized.');
   }
 
-  outgoingDataStream.write(JSON.stringify(command));
-  outgoingDataStream.write('\n'); // Newline to signal end of line
+  stdinStream.write(`${JSON.stringify(command)}\n`);
+}
+
+function handleProcessFailure(
+  proc: ChildProcess,
+  message: string,
+  handshakeMessage: string
+) {
+  if (pythonOcr !== proc || ocrStatus === 'shutdown') {
+    return;
+  }
+
+  logger.warn(message);
+
+  if (!handshakeSettled) {
+    settleHandshake(handshakeMessage);
+    logger.error(handshakeMessage);
+  }
+
+  setOcrStatus('unavailable');
+  rejectActiveRequest(new Error(message));
 }
 
 function initPythonOcr() {
@@ -277,9 +408,10 @@ function initPythonOcr() {
 
   logger.info('Starting python OCR service', pythonExecutable);
 
-  pythonOcr = spawn(pythonExecutable, {
-    // Open additional file descriptors for IPC
-    stdio: ['inherit', 'inherit', 'inherit', 'pipe', 'pipe', 'pipe'],
+  const proc = spawn(pythonExecutable, {
+    // Newline-delimited JSON: commands on stdin, sentinel-prefixed results on
+    // stdout, JSON logs on stderr.
+    stdio: ['pipe', 'pipe', 'pipe'],
     env: {
       ...process.env,
       OCR_PUBLIC_PATH: getPythonPublicPath(),
@@ -294,43 +426,61 @@ function initPythonOcr() {
     detached: process.platform !== 'win32',
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const streams = pythonOcr.stdio as any;
+  pythonOcr = proc;
 
-  // Create streams
-  logStream = streams[FileDescriptors.LOGS] as unknown as fs.ReadStream;
-  logStream.on('data', handleIncomingLog);
+  const stdin = proc.stdin;
+  const stdout = proc.stdout;
+  const stderr = proc.stderr;
 
-  incomingDataStream = streams[
-    FileDescriptors.DATA_IN
-  ] as unknown as fs.ReadStream;
-  incomingDataStream.on('data', handleIncomingData);
+  if (!stdin || !stdout || !stderr) {
+    const message = 'Failed to open Python OCR process pipes';
+    logger.error(message);
+    setOcrStatus('unavailable');
+    return;
+  }
 
-  outgoingDataStream = streams[
-    FileDescriptors.DATA_OUT
-  ] as unknown as fs.WriteStream;
+  stdinStream = stdin;
+  beginHandshake();
 
-  // A process-level failure means the service is no longer usable. Errors
-  // reported per OCR request are handled in `handleIncomingData` instead and
-  // do not mark the whole service unavailable.
-  pythonOcr.on('error', (error) => {
-    if (ocrStatus === 'shutdown') {
+  const stdoutFramer = new LineFramer();
+  const stderrFramer = new LineFramer();
+
+  stdout.on('data', (chunk: Buffer | string) => {
+    if (pythonOcr !== proc) {
       return;
     }
 
-    logger.error(`Python OCR process error: ${error}`);
-    setOcrStatus('unavailable');
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    for (const line of stdoutFramer.push(buffer)) {
+      handleStdoutLine(line);
+    }
   });
 
-  pythonOcr.on('exit', (code, signal) => {
-    if (ocrStatus === 'shutdown') {
+  stderr.on('data', (chunk: Buffer | string) => {
+    if (pythonOcr !== proc) {
       return;
     }
 
-    logger.warn(
-      `Python OCR process exited unexpectedly (code: ${code}, signal: ${signal})`
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    for (const line of stderrFramer.push(buffer)) {
+      handleStderrLine(line);
+    }
+  });
+
+  proc.on('error', (error) => {
+    handleProcessFailure(
+      proc,
+      `Python OCR process error: ${error}`,
+      `Python OCR process failed before completing the protocol handshake: ${error}; ${OCR_PROTOCOL_REBUILD_HINT}`
     );
-    setOcrStatus('unavailable');
+  });
+
+  proc.on('exit', (code, signal) => {
+    handleProcessFailure(
+      proc,
+      `Python OCR process exited unexpectedly (code: ${code}, signal: ${signal})`,
+      `Python OCR process exited before completing the protocol handshake (code: ${code}, signal: ${signal}); ${OCR_PROTOCOL_REBUILD_HINT}`
+    );
   });
 
   // Wake any OCR request that was queued while the process was starting.
@@ -413,6 +563,11 @@ async function cleanUpPythonOcr(): Promise<void> {
   setOcrStatus('shutdown');
   logger.info('Stopping python OCR service...');
 
+  if (!handshakeSettled) {
+    settleHandshake('Python OCR service is shutting down.');
+  }
+  rejectActiveRequest(new Error('Python OCR service is shutting down.'));
+
   // Ask Python to exit before closing the outgoing stream, otherwise the
   // command never reaches the process.
   if (isProcessRunning(proc)) {
@@ -424,9 +579,11 @@ async function cleanUpPythonOcr(): Promise<void> {
   }
 
   // End the outgoing stream after the write so pending data is flushed.
-  outgoingDataStream?.end();
-  logStream?.destroy();
-  incomingDataStream?.destroy();
+  const stdin = stdinStream;
+  stdinStream = null;
+  stdin?.end();
+  proc.stdout?.destroy();
+  proc.stderr?.destroy();
 
   const exitedGracefully = await waitForExit(proc, OCR_SHUTDOWN_TIMEOUT_MS);
 
@@ -487,7 +644,7 @@ function ensureOcrRunning(): Promise<void> | null {
   return null;
 }
 
-async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
+async function executeOcr(imageBuffer: Buffer): Promise<OcrResult> {
   // Warm-up is deferred until after the window is shown. Requests made in the
   // meantime wait for the process instead of failing.
   const restart = ensureOcrRunning();
@@ -497,18 +654,12 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
   }
 
   await waitForOcrInitialization();
+  await waitForOcrHandshake();
 
   // 1. Ensure the persistent process is running
-  if (
-    !pythonOcr ||
-    pythonOcr.killed ||
-    !incomingDataStream ||
-    !outgoingDataStream
-  ) {
+  if (!pythonOcr || pythonOcr.killed || !stdinStream) {
     throw new Error('Python OCR service is not initialized or is closed.');
   }
-
-  const dataStream = incomingDataStream;
 
   // A request resets the idle countdown. The timer stays canceled until the
   // last in-flight request settles.
@@ -516,12 +667,13 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
   scheduleIdleShutdown();
 
   return new Promise((resolve, reject) => {
+    const requestId = (requestSequence += 1);
     let tempFilePath: string | null = null;
     let settled = false;
     let timeout: NodeJS.Timeout | null = null;
 
     /**
-     * Single settle path: clears the timer, removes the request listener
+     * Single settle path: clears the timer, removes the active request
      * exactly once and deletes the temp image before settling the promise.
      */
     function finish(settle: () => void) {
@@ -536,7 +688,9 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
         timeout = null;
       }
 
-      dataStream.removeListener('data', onData);
+      if (activeRequest?.id === requestId) {
+        activeRequest = null;
+      }
 
       if (tempFilePath) {
         deleteTempImage(tempFilePath);
@@ -550,30 +704,11 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
       scheduleIdleShutdown();
     }
 
-    // Request-level listener: resolves on a result, rejects on a Python error.
-    function onData(data: string | Buffer<ArrayBufferLike>) {
-      if (settled) {
-        return;
-      }
-
-      let payload: IncomingDataPayload;
-
-      try {
-        payload = JSON.parse(data.toString('utf-8')) as IncomingDataPayload;
-      } catch (error) {
-        logger.error(`Failed to parse OCR response: ${error}`);
-        return;
-      }
-
-      if (payload.action === 'ocr_result') {
-        finish(() => resolve(payload.data));
-      } else if (payload.action === 'error') {
-        finish(() => reject(new Error(payload.message)));
-      }
-    }
-
-    // Attach listeners for this specific request
-    dataStream.on('data', onData);
+    activeRequest = {
+      id: requestId,
+      resolve: (result) => finish(() => resolve(result)),
+      reject: (error) => finish(() => reject(error)),
+    };
 
     timeout = setTimeout(() => {
       finish(() =>
@@ -591,8 +726,7 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
         fs.mkdirSync(appDataDir);
       }
 
-      const tempFileName = `ocr-image_${uuidv4()}.png`;
-      tempFilePath = path.join(appDataDir, tempFileName);
+      tempFilePath = path.join(appDataDir, `ocr-image_${uuidv4()}.png`);
 
       fs.writeFileSync(tempFilePath, imageBuffer);
 
@@ -609,6 +743,17 @@ async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
       );
     }
   });
+}
+
+async function runOcr(imageBuffer: Buffer): Promise<OcrResult> {
+  // Requests are serialized so a single response always belongs to the one
+  // in-flight request instead of racing with a second request's listener.
+  const result = requestQueue.then(() => executeOcr(imageBuffer));
+  requestQueue = result.then(
+    () => undefined,
+    () => undefined
+  );
+  return result;
 }
 
 export {

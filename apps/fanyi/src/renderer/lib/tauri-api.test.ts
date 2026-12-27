@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,6 +86,22 @@ describe('Tauri API facade', () => {
     await api.openExternalLink(url);
 
     expect(invoke).toHaveBeenCalledWith('open_external_link', { url });
+  });
+
+  it('When performing OCR with a screenshot, then it invokes with raw PNG bytes', async () => {
+    const api = createTauriApi();
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    const response = {
+      ocrResult: { results: [], segmented_text: [] },
+      translations: [],
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(response);
+
+    await expect(api.performOcrWithScreenshot(png)).resolves.toEqual(response);
+    expect(invoke).toHaveBeenCalledWith(
+      'perform_ocr_with_screenshot',
+      new Uint8Array(png)
+    );
   });
 
   it('returns empty arrays where the existing type requires one', async () => {

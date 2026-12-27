@@ -75,3 +75,21 @@ hotkey screenshot handoff is in
   `wgc` (Windows Graphics Capture) backend is the candidate to revisit for
   browser/Electron window presets.
 - Screen capture is unreliable while the desktop is locked or inactive.
+- OCR uses the Python sidecar over newline-delimited JSON on stdin/stdout:
+  commands on stdin, `@fanyi:<json>` sentinel lines on stdout (non-sentinel
+  output is ignored as native noise), and JSON logs on stderr. `model_ready`
+  carries protocol version 2; hosts reject missing/other versions and exits
+  before the handshake with a clear rebuild hint. Electron's main-process OCR
+  service and the Rust supervisor speak the same protocol until cutover.
+  `services/ocr.rs` owns the lifecycle via `tauri-plugin-shell` (Rust use only,
+  no `shell:*` capability): 2 s deferred warm-up, lazy restart on demand,
+  serialized requests, 30 s request timeout, 15 min idle shutdown, and a 3 s
+  graceful stdin `exit` before killing the process group/job. Status changes
+  are emitted as `ocr-status-changed`; `get_ocr_status` reports real status.
+  `perform_ocr_with_screenshot` accepts a raw PNG invoke body (never base64),
+  writes `<temp>/fanyi/ocr-image-<uuid>.png` and removes it on every path.
+  Dictionary translations are intentionally returned as an empty array until
+  S2-7/S2-8 (not faked). Dev smoke runs the built
+  `apps/python-ocr/dist/fanyi_ocr(.exe)`; packaged `externalBin`/resource
+  resolution is deferred to S2-9, and `USER_DATA_PATH` stays isolated under
+  `fanyi-dev` in dev.

@@ -1,10 +1,7 @@
-from typing import List, Literal, TypedDict, Union
+from typing import Final, List, Literal, TypedDict, Union
 
-
-class AppFD:
-  DATA_IN = 3
-  DATA_OUT = 4
-  LOGS = 5
+PROTOCOL_VERSION: Final = 2
+DATA_LINE_PREFIX: Final = "@fanyi:"
 
 
 class OcrResultItem(TypedDict):
@@ -25,6 +22,7 @@ class OutgoingLogPayload(TypedDict):
 
 class OutgoingModelReadyPayload(TypedDict):
   action: Literal["model_ready"]
+  protocol: int
 
 
 class OutgoingOcrResultPayload(TypedDict):
