@@ -1,14 +1,19 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTauriApi, installTauriApi, isTauriRuntime } from './tauri-api';
 
 import {
   AddScreenshotPresetPayload,
   CustomScreenshotPreset,
+  TriggerScreenshotWithPresetPayload,
 } from '@shared/types/screenshot';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
+}));
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: vi.fn(),
 }));
 
 const electronApi = {} as Window['api'];
@@ -68,7 +73,7 @@ describe('Tauri API facade', () => {
   it('rejects methods that are not ported yet', async () => {
     const api = createTauriApi();
 
-    await expect(api.enableKeybinds()).rejects.toThrow(
+    await expect(api.getDictionaryEntryOfWord('你好')).rejects.toThrow(
       'not ported to Tauri yet'
     );
   });
@@ -85,8 +90,56 @@ describe('Tauri API facade', () => {
   it('returns empty arrays where the existing type requires one', async () => {
     const api = createTauriApi();
 
-    await expect(api.getUsedKeybinds()).resolves.toEqual([]);
     await expect(api.getDictionaries()).resolves.toEqual([]);
+  });
+
+  it('When reading used keybinds, then it invokes get_used_keybinds', async () => {
+    const api = createTauriApi();
+    const used = ['Ctrl + Shift + A'];
+    vi.mocked(invoke).mockResolvedValueOnce(used);
+
+    await expect(api.getUsedKeybinds()).resolves.toEqual(used);
+    expect(invoke).toHaveBeenCalledWith('get_used_keybinds');
+  });
+
+  it('When enabling and disabling keybinds, then it invokes the keybind commands', async () => {
+    const api = createTauriApi();
+
+    await api.enableKeybinds();
+    await api.disableKeybinds();
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'enable_keybinds');
+    expect(invoke).toHaveBeenNthCalledWith(2, 'disable_keybinds');
+  });
+
+  it('When taking a triggered screenshot, then it invokes take_triggered_screenshot', async () => {
+    const api = createTauriApi();
+    const token = 'trigger-token';
+    const png = new Uint8Array([137, 80, 78, 71]).buffer;
+    vi.mocked(invoke).mockResolvedValueOnce(png);
+
+    await expect(api.takeTriggeredScreenshot(token)).resolves.toBe(png);
+    expect(invoke).toHaveBeenCalledWith('take_triggered_screenshot', { token });
+  });
+
+  it('When a preset trigger event arrives, then the listener receives its payload', async () => {
+    let emit: (payload: TriggerScreenshotWithPresetPayload) => void = () => {};
+    vi.mocked(listen).mockImplementationOnce(async (_name, callback) => {
+      emit = (payload) => callback({ payload } as never);
+      return () => {};
+    });
+    const listener = vi.fn();
+    createTauriApi().onTriggerScreenshotWithPreset(listener);
+    await Promise.resolve();
+
+    const payload = { presetId: 'preset-1', token: 'trigger-token' };
+    emit(payload);
+
+    expect(listen).toHaveBeenCalledWith(
+      'trigger-screenshot-with-preset',
+      expect.any(Function)
+    );
+    expect(listener).toHaveBeenCalledWith(payload);
   });
 
   it('When enumerating screenshot sources, then it invokes get_screenshot_sources', async () => {

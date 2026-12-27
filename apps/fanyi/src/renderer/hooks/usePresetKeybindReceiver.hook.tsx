@@ -1,4 +1,4 @@
-import type { IpcRendererEvent } from 'electron';
+import { Buffer } from 'buffer';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 
@@ -23,43 +23,53 @@ export function usePresetKeybindReceiver() {
 
   // Setup listener to handle events triggered by keybind presses
   useEffect(() => {
-    // The preset trigger is not ported to Tauri yet. Electron exposes
-    // `window.ipcRenderer`; the Tauri host intentionally does not.
-    if (!window.ipcRenderer) {
-      return;
-    }
+    let disposed = false;
 
-    // Define the listener function to be used for both 'on' and 'removeListener'
-    const handleScreenshotEvent = (
-      _event: IpcRendererEvent,
-      presetId: string,
-      buffer: Buffer
-    ) => {
-      if (!ocrStatusRef.current) {
-        toast.error('OCR is not ready yet');
+    const unsubscribe = window.api.onTriggerScreenshotWithPreset(
+      async ({ presetId, token }) => {
+        try {
+          const bytes = await window.api.takeTriggeredScreenshot(token);
+          if (disposed) {
+            return;
+          }
+
+          const preset = presetsRef.current?.find((p) => p.id === presetId);
+          if (!preset) {
+            toast.error('Preset not found for triggered screenshot');
+            return;
+          }
+
+          if (!ocrStatusRef.current) {
+            toast.error('OCR is not ready yet');
+          }
+
+          addTab(
+            {
+              type: 'translation',
+              title: preset.name,
+              preset,
+              screenshotBuffer: toBuffer(bytes),
+            },
+            { setActive: true }
+          );
+        } catch {
+          if (!disposed) {
+            toast.error('Failed to load the triggered screenshot');
+          }
+        }
       }
-
-      const preset = presetsRef.current?.find((p) => p.id === presetId);
-
-      // Create a new tab for translation
-      addTab(
-        {
-          type: 'translation',
-          title: preset.name,
-          preset: preset,
-          screenshotBuffer: buffer,
-        },
-        { setActive: true }
-      );
-    };
-
-    window.ipcRenderer.on(
-      'trigger-screenshot-with-preset',
-      handleScreenshotEvent
     );
 
     return () => {
-      window.ipcRenderer.removeAllListeners('trigger-screenshot-with-preset');
+      disposed = true;
+      unsubscribe();
     };
-  }, []);
+  }, [addTab]);
+}
+
+function toBuffer(bytes: Buffer | Uint8Array | ArrayBuffer): Buffer {
+  if (bytes instanceof ArrayBuffer) {
+    return Buffer.from(new Uint8Array(bytes));
+  }
+  return Buffer.from(bytes);
 }
