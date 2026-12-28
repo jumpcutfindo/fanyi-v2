@@ -27,6 +27,8 @@
     "active": true,
     "targets": ["nsis"],
     "resources": {
+      "resources/ocr/ATTRIBUTION.md": "ocr/ATTRIBUTION.md",
+      "resources/ocr/LICENSE-APACHE-2.0.txt": "ocr/LICENSE-APACHE-2.0.txt",
       "resources/ocr/v6-small": "ocr/v6-small"
     },
     "icon": [
