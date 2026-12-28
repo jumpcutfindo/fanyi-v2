@@ -32,7 +32,8 @@ Automated Rust tests cover fixture OCR, result mapping, and fake-engine
 lifecycle behavior. For a real desktop smoke (Windows, isolated dev data):
 
 - Run `pnpm setup:rust` once (or let `pnpm check:rust` provision). Start the
-  Tauri host with `pnpm --filter fanyi tauri dev`; dev OCR models load from
+  Tauri host with `pnpm --filter fanyi tauri dev`; dev OCR models are
+  provisioned from pinned commit/checksums into
   `apps/fanyi/src-tauri/resources/ocr/v6-small`.
 - Trigger a preset screenshot of a safe Chinese sample and confirm OCR returns
   recognized lines in the translation tab with status `available`. Since S2-6

@@ -29,8 +29,11 @@ Latin-script languages including Finnish.
 - Run OCR in-process in the Tauri core: `ocr-rs = "=2.4.1"` with MNN's static
   prebuilt runtime and the PP-OCRv6 small detection model, recognition model,
   and charset (`PP-OCRv6_small_det.mnn`, `PP-OCRv6_small_rec.mnn`,
-  `ppocr_keys_v6_small.txt`) bundled under
-  `apps/fanyi/src-tauri/resources/ocr/v6-small/`.
+  `ppocr_keys_v6_small.txt`) provisioned under
+  `apps/fanyi/src-tauri/resources/ocr/v6-small/`. The model payloads are not
+  committed; `scripts/provision-rust.mjs` downloads them from a pinned
+  `ocr-rs` v2.4.1 commit and verifies their SHA-256 values, while checksums,
+  attribution, and licensing metadata stay tracked in git.
 - Resolve models from the manifest resource tree in dev and from Tauri's
   `resource_dir()` in production. Keep a model-profile abstraction (relative
   detector, recognizer, and charset paths under `resources/ocr`) so future
@@ -95,8 +98,10 @@ Latin-script languages including Finnish.
   for the pinned MNN archive (and libclang on Windows), or a warm
   `.rust-deps` cache, plus Node and `tar` (bsdtar on Windows). Linux CI uses
   `libclang-dev`; Windows Rust CI runs the same provisioning script.
-- Model packaging into the installed app remains wired through
-  `bundle.resources` and verified in S2-9.
+- Model payloads in `apps/fanyi/src-tauri/resources/ocr/v6-small/` are
+  downloaded at provision time from a pinned commit with pinned SHA-256 values;
+  checksums, README, attribution, and license remain tracked. Tauri's resource
+  inclusion stays wired through `bundle.resources` and is verified in S2-9.
 - Future language packs add recognizer/charset assets and a profile entry
   without changing the service/command API; accuracy on real Fanyi UI captures
   should still be checked as the corpus grows.

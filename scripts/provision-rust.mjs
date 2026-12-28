@@ -17,14 +17,17 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Provision pinned native dependencies for building the Tauri OCR service:
+ * Provision pinned dependencies for building the Tauri native OCR service:
  *  - MNN prebuilt static runtime (include/ and lib/) for ocr-rs
  *  - libclang shared library for bindgen (pinned PyPI wheel on Windows, system
  *    package on Linux/macOS)
+ *  - PP-OCRv6 small model files into the Tauri resources tree (gitignored;
+ *    checksums and attribution metadata stay tracked)
  *
- * Everything lands under the gitignored apps/fanyi/src-tauri/.rust-deps tree
- * where the repo-root .cargo/config.toml points MNN_LIB_DIR, MNN_INCLUDE_DIR,
- * and LIBCLANG_PATH. Re-running is cheap and idempotent.
+ * Native build inputs land under the gitignored
+ * apps/fanyi/src-tauri/.rust-deps tree where the repo-root .cargo/config.toml
+ * points MNN_LIB_DIR, MNN_INCLUDE_DIR, and LIBCLANG_PATH. Re-running is cheap
+ * and idempotent.
  */
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -72,6 +75,37 @@ const LIBCLANG_WHEEL_URL =
   'https://files.pythonhosted.org/packages/0b/2d/3f480b1e1d31eb3d6de5e3ef641954e5c67430d5ac93b7fa7e07589576c7/libclang-18.1.1-py2.py3-none-win_amd64.whl';
 const LIBCLANG_WHEEL_SHA256 =
   '4dd2d3b82fab35e2bf9ca717d7b63ac990a3519c7e312f19fa8e86dcc712f7fb';
+
+// PP-OCRv6 small MNN models converted by ocr-rs, pinned to the v2.4.1 commit
+// (d7d4e4f...). SHA-256 values mirror resources/ocr/v6-small/SHA256SUMS.
+const OCR_MODELS_DIRECTORY = join(
+  repoRoot,
+  'apps',
+  'fanyi',
+  'src-tauri',
+  'resources',
+  'ocr',
+  'v6-small'
+);
+const OCR_MODEL_BASE_URL =
+  'https://raw.githubusercontent.com/zibo-chen/ocr-rs/d7d4e4f2f5cebea6d1423fa85fcb5962eb73b38b/models';
+const OCR_MODELS = [
+  {
+    fileName: 'PP-OCRv6_small_det.mnn',
+    sha256:
+      '2c6277abbbddb4c77a790f4650cdd7f8ab33512db38fac372ed5471538070619',
+  },
+  {
+    fileName: 'PP-OCRv6_small_rec.mnn',
+    sha256:
+      'ed59cc294fe2d564bd64f929b5356b70abd0977f99e7e60e3b08cfeef4ef72be',
+  },
+  {
+    fileName: 'ppocr_keys_v6_small.txt',
+    sha256:
+      'b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d',
+  },
+];
 
 function platformKey() {
   return `${process.platform}-${process.arch}`;
@@ -371,6 +405,19 @@ function ensureLibclangUnix() {
   console.log(`[provision-rust] libclang ready (${found})`);
 }
 
+async function ensureOcrModels() {
+  mkdirSync(OCR_MODELS_DIRECTORY, { recursive: true });
+  for (const model of OCR_MODELS) {
+    const destination = join(OCR_MODELS_DIRECTORY, model.fileName);
+    await downloadVerified(
+      `${OCR_MODEL_BASE_URL}/${model.fileName}`,
+      destination,
+      model.sha256
+    );
+  }
+  console.log('[provision-rust] PP-OCRv6 small models ready');
+}
+
 async function main() {
   mkdirSync(rustDepsDirectory, { recursive: true });
   await ensureMnnPrebuilt();
@@ -379,6 +426,7 @@ async function main() {
   } else {
     ensureLibclangUnix();
   }
+  await ensureOcrModels();
 }
 
 main().catch((error) => {

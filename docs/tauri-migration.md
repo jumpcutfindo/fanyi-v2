@@ -62,7 +62,9 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   and the facade in `src/renderer/lib/tauri-api.ts`; leave the Electron Vite
   config and preload intact until cutover.
 - OCR in Tauri is native and in-process (`services/ocr.rs`, `ocr-rs` 2.4.1 +
-  static MNN, PP-OCRv6 small models under `src-tauri/resources/ocr/v6-small`).
+  static MNN, PP-OCRv6 small models provisioned into
+  `src-tauri/resources/ocr/v6-small` with tracked checksums/attribution and
+  gitignored model payloads).
   There is no OCR sidecar, `tauri-plugin-shell`, `externalBin`, temp PNG,
   process-tree kill, or idle shutdown. Dev reads models from the manifest
   `resources` directory; production reads them from `resource_dir()` under
@@ -71,9 +73,11 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   `perform_ocr_with_screenshot` takes raw PNG bytes as the invoke body and
   returns `OcrResponse` with empty `translations`/`segmented_text` until
   S2-7/S2-8. See [adr/0005-native-ocr.md](./adr/0005-native-ocr.md).
-- Native OCR build inputs are provisioned outside Cargo by
-  `scripts/provision-rust.mjs` (pinned MNN prebuilt + libclang, cached under
-  `apps/fanyi/src-tauri/.rust-deps`); `.cargo/config.toml` wires
+- Native OCR build inputs and model payloads are provisioned outside Cargo by
+  `scripts/provision-rust.mjs` (pinned MNN prebuilt + libclang + PP-OCRv6
+  small models, verified by SHA-256; native tools cache under
+  `apps/fanyi/src-tauri/.rust-deps`, models under the gitignored OCR resources
+  directory). `.cargo/config.toml` wires
   `MNN_LIB_DIR`, `MNN_INCLUDE_DIR`, and `LIBCLANG_PATH`, and Windows builds
   use the static CRT to match MNN. Build prerequisites are in
   [development.md](./development.md).

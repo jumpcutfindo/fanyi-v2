@@ -30,9 +30,9 @@ are the non-negotiables.
 2. `pnpm fix` — run first when the change is mechanical (formatting/lint); it
    rewrites files, so re-run `pnpm check` afterwards.
 3. `pnpm check:rust` — required whenever `apps/fanyi/src-tauri` changes. It
-   provisions pinned MNN/libclang inputs automatically (see
-   [docs/development.md](docs/development.md)); the Rust CI jobs cover Linux
-   and Windows.
+   provisions pinned MNN/libclang inputs and PP-OCRv6 model payloads
+   automatically (see [docs/development.md](docs/development.md)); the Rust CI
+   jobs cover Linux and Windows.
 4. State which checks you ran and their results. If a check could not run, say
    why instead of claiming success.
 

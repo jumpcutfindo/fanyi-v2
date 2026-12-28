@@ -141,8 +141,11 @@ jobs:
       - name: Cache native OCR build dependencies
         uses: actions/cache@v4
         with:
-          path: apps/fanyi/src-tauri/.rust-deps
-          key: ${{ runner.os }}-rust-deps-${{ hashFiles('scripts/provision-rust.mjs') }}
+          path: |
+            apps/fanyi/src-tauri/.rust-deps
+            apps/fanyi/src-tauri/resources/ocr/v6-small/*.mnn
+            apps/fanyi/src-tauri/resources/ocr/v6-small/ppocr_keys_v6_small.txt
+          key: ${{ runner.os }}-rust-deps-${{ hashFiles('scripts/provision-rust.mjs', 'apps/fanyi/src-tauri/resources/ocr/v6-small/SHA256SUMS') }}
 
       - name: Provision MNN prebuilt and libclang
         run: node scripts/provision-rust.mjs
@@ -183,8 +186,11 @@ jobs:
       - name: Cache native OCR build dependencies
         uses: actions/cache@v4
         with:
-          path: apps/fanyi/src-tauri/.rust-deps
-          key: ${{ runner.os }}-rust-deps-${{ hashFiles('scripts/provision-rust.mjs') }}
+          path: |
+            apps/fanyi/src-tauri/.rust-deps
+            apps/fanyi/src-tauri/resources/ocr/v6-small/*.mnn
+            apps/fanyi/src-tauri/resources/ocr/v6-small/ppocr_keys_v6_small.txt
+          key: ${{ runner.os }}-rust-deps-${{ hashFiles('scripts/provision-rust.mjs', 'apps/fanyi/src-tauri/resources/ocr/v6-small/SHA256SUMS') }}
 
       - name: Provision MNN prebuilt and libclang
         run: node scripts/provision-rust.mjs

@@ -16,6 +16,12 @@ The models are the pre-converted PP-OCRv6 small MNN files distributed in the
 (`PP-OCRv6_small_det`, `PP-OCRv6_small_rec`, and the matching charset) with the
 converter in that repository.
 
+The three model files and charset are **not committed**: `scripts/provision-rust.mjs`
+(also run by `pnpm setup:rust` / `pnpm check:rust`) downloads them from the
+pinned `ocr-rs` v2.4.1 commit, verifies the SHA-256 values above, and writes
+them into this directory. This metadata, `README.md`, and the checksums stay
+tracked in git while the downloaded payloads are gitignored.
+
 PP-OCRv6 small covers Simplified Chinese, Traditional Chinese, English,
 Japanese, and 46 Latin-script languages including Finnish. Future
 script-specific language packs (Korean, Cyrillic, Arabic, Devanagari, Thai,

@@ -32,9 +32,11 @@ The Tauri host is in `apps/fanyi/src-tauri`; Electron remains the shippable
 host until S2-10. Native OCR (`ocr-rs` 2.4.1 + MNN) needs:
 
 - Node 24 (`node scripts/provision-rust.mjs`) and `tar` (bsdtar on Windows).
-- Network access once to download the pinned MNN prebuilt archive and, on
-  Windows, the pinned `libclang` 18.1.1 wheel. Both are verified by SHA-256
-  and cached in the gitignored `apps/fanyi/src-tauri/.rust-deps/`.
+- Network access once to download the pinned MNN prebuilt archive, the pinned
+  `libclang` 18.1.1 wheel on Windows, and the pinned PP-OCRv6 small model
+  files. All are verified by SHA-256; native tools cache in the gitignored
+  `apps/fanyi/src-tauri/.rust-deps/` and model payloads in the gitignored
+  `apps/fanyi/src-tauri/resources/ocr/v6-small/`.
 - On Linux: `libclang-dev` (CI installs it) plus the Tauri/X11 system
   packages listed in `.github/workflows/main.yml`.
 - On Windows: MSVC Build Tools; no system LLVM install is required because the
@@ -49,10 +51,11 @@ Run `pnpm setup:rust` after changing `scripts/provision-rust.mjs`, or just
 `.cargo/config.toml` points `MNN_LIB_DIR`, `MNN_INCLUDE_DIR`, and
 `LIBCLANG_PATH` at the cache.
 
-OCR models live in `apps/fanyi/src-tauri/resources/ocr/v6-small/` (PP-OCRv6
-small detection, recognition, and charset; checksums and Apache-2.0
-attribution beside them). Dev reads them from that manifest path; production
-resolves them from Tauri's resource directory.
+OCR models are provisioned into `apps/fanyi/src-tauri/resources/ocr/v6-small/`
+(PP-OCRv6 small detection, recognition, and charset; checksums, attribution,
+and Apache-2.0 license metadata stay tracked there; the downloaded payloads
+are gitignored). Dev reads them from that manifest path; production resolves
+them from Tauri's resource directory.
 
 ## Main commands
 
