@@ -16,6 +16,7 @@ release
 *.tsbuildinfo
 src-tauri/target
 src-tauri/gen
+src-tauri/.rust-deps
 src-tauri/binaries/*
 !src-tauri/binaries/.gitkeep
 

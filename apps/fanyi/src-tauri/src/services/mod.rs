@@ -1,4 +1,5 @@
 pub mod keybinds;
+pub mod ocr;
 pub mod preferences;
 pub mod presets;
 pub mod screenshot;

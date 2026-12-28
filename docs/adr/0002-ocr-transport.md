@@ -1,8 +1,9 @@
 # ADR 0002: OCR sidecar transport
 
-Status: Accepted for planning; current implementation still uses fds 3/4/5.
-The stdio transport is planned for the Tauri OCR slice and is not implemented
-yet.
+Status: Superseded for Tauri by [ADR 0005](./0005-native-ocr.md) (native
+in-process OCR with `ocr-rs` + MNN). Electron keeps its existing Python sidecar
+over fds 3/4/5 until S2-10 cutover; the stdio transport below was never
+implemented.
 
 ## Context
 

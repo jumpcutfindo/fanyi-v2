@@ -26,6 +26,25 @@ The vendored files are not repo-specific; they apply on top of the repo's
 testing setup. The only intentional formatting additions are the attribution
 headers.
 
+## Manual Tauri native OCR verification
+
+Automated Rust tests cover fixture OCR, result mapping, and fake-engine
+lifecycle behavior. For a real desktop smoke (Windows, isolated dev data):
+
+- Run `pnpm setup:rust` once (or let `pnpm check:rust` provision). Start the
+  Tauri host with `pnpm --filter fanyi tauri dev`; dev OCR models load from
+  `apps/fanyi/src-tauri/resources/ocr/v6-small`.
+- Trigger a preset screenshot of a safe Chinese sample and confirm OCR returns
+  recognized lines in the translation tab with status `available`. Since S2-6
+  leaves dictionary translations empty, the tab shows the screenshot and no
+  dictionary words until S2-7/S2-8.
+- Confirm Tauri spawns no `fanyi_ocr`/Python child process, test the
+  missing-model error path by pointing the resources directory at missing
+  models, record latency and binary/model size, and quit to confirm
+  `cleanup_before_exit` drains in-flight OCR and exits cleanly.
+- Verify only the isolated `fanyi-dev` app data directory is used; never touch
+  production `%APPDATA%/fanyi`.
+
 ## Manual package verification
 
 The automated gate does not exercise packaging or real OCR. Verify manually

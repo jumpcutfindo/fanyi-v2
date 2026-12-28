@@ -10,12 +10,13 @@ English. It is a pnpm monorepo with two apps:
 - `apps/fanyi` — Electron + React 19 + TypeScript + Vite. Main process code is
   in `src/main`, the `window.api` preload bridge in `src/main/preload.ts`, the
   React UI in `src/renderer`, and shared types/queries in `src/shared`.
-  `src-tauri` is a Tauri 2 scaffold for the Stage 2 migration; Electron remains
-  the shippable host.
-- `apps/python-ocr` — Python 3.11 OCR sidecar (PaddleOCR + jieba), managed with
-  `uv` and packaged with PyInstaller into `fanyi_ocr`. It talks to the Electron
-  main process over extra stdio pipes (fds 3/4, logs on 5) using
-  newline-delimited JSON.
+  `src-tauri` is the Tauri 2 host for the Stage 2 migration; it runs native
+  in-process OCR (`ocr-rs` + MNN, bundled PP-OCRv6 small models), while
+  Electron remains the shippable host until cutover.
+- `apps/python-ocr` — Python 3.11 OCR sidecar used by the Electron host until
+  S2-10 (PaddleOCR + jieba), managed with `uv` and packaged with PyInstaller
+  into `fanyi_ocr`. It talks to the Electron main process over extra stdio
+  pipes (fds 3/4, logs on 5) using newline-delimited JSON.
 
 Start at [docs/README.md](docs/README.md) for the map of docs; the rules below
 are the non-negotiables.
@@ -28,7 +29,10 @@ are the non-negotiables.
    (`git status --porcelain` empty).
 2. `pnpm fix` — run first when the change is mechanical (formatting/lint); it
    rewrites files, so re-run `pnpm check` afterwards.
-3. `pnpm check:rust` — required whenever `apps/fanyi/src-tauri` changes.
+3. `pnpm check:rust` — required whenever `apps/fanyi/src-tauri` changes. It
+   provisions pinned MNN/libclang inputs automatically (see
+   [docs/development.md](docs/development.md)); the Rust CI jobs cover Linux
+   and Windows.
 4. State which checks you ran and their results. If a check could not run, say
    why instead of claiming success.
 
