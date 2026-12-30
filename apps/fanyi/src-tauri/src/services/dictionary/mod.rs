@@ -1,6 +1,6 @@
-//! Read-only CEDICT dictionary core for Tauri S2-7: CEDICT loading, pinyin
-//! conversion, definition links, entry lookup, and Fuse-compatible search.
-//! Local dictionaries and OCR integration belong to S2-8.
+//! Read-only CEDICT dictionary core: CEDICT loading, pinyin conversion,
+//! definition links, entry lookup, and fuzzy search. Local dictionaries and
+//! OCR integration belong to S2-8.
 
 mod pinyin;
 mod search;
@@ -157,8 +157,8 @@ impl LoadedDictionary {
             }
         }
 
-        // JS object enumeration puts canonical array-index keys first in
-        // numeric order, then the remaining string keys in insertion order.
+        // Canonical numeric keys sort first in numeric order, followed by
+        // other keys in insertion order.
         let mut numeric_keys: Vec<(u32, String)> = Vec::new();
         let mut string_keys: Vec<String> = Vec::new();
         for key in &insertion_order {
@@ -371,9 +371,9 @@ fn parse_cedict(text: &str) -> Vec<RawEntry> {
     entries
 }
 
-/// Parses one CC-CEDICT line with the same field rules as the Electron
-/// `/^(?<traditional>\S+)\s+(?<simplified>\S+)\s+\[(?<pinyin>[^\]]+)\]\s+\/(?<definitions>.*)\/\s*$/`
-/// regex. Malformed lines and comment headers return `None`.
+/// Parses one CC-CEDICT line (`traditional simplified [pinyin] /definitions/`).
+/// Requires non-empty whitespace-separated fields and only whitespace after
+/// the closing slash. Malformed lines and comment headers return `None`.
 fn parse_cedict_line(line: &str) -> Option<(&str, &str, &str, &str)> {
     let traditional_end = line.find(char::is_whitespace)?;
     if traditional_end == 0 {
@@ -482,9 +482,9 @@ fn build_dictionary(raw_entries: Vec<RawEntry>) -> LoadedDictionary {
     }
 }
 
-/// Applies the Electron definition pinyin pass: only tokens inside `[...]`
-/// are candidates, and each matched `[a-z]+[1-4]` token is replaced by its
-/// converted form (first literal occurrence) in the current definitions text.
+/// Converts numeric pinyin tokens inside bracketed `[...]` definition text.
+/// Each matching token is replaced by its tone-mark form at the first literal
+/// occurrence in the current definitions string.
 fn convert_definition_pinyin(input: &str) -> String {
     let mut current = input.to_string();
     for bracketed in bracket_matches(input) {
@@ -496,7 +496,7 @@ fn convert_definition_pinyin(input: &str) -> String {
     current
 }
 
-/// Matches JS `/\[(.*?)\]/g` on a single line (non-overlapping brackets).
+/// Finds non-overlapping bracketed `[...]` segments on a single line.
 fn bracket_matches(input: &str) -> Vec<String> {
     let mut matches = Vec::new();
     let mut cursor = 0;
@@ -512,7 +512,7 @@ fn bracket_matches(input: &str) -> Vec<String> {
     matches
 }
 
-/// Matches JS `/[a-z]+[1-4]/gi` over an ASCII pinyin context.
+/// Finds ASCII alphabetic tokens ending in a tone digit `1` through `4`.
 fn inner_pinyin_matches(input: &str) -> Vec<String> {
     let bytes = input.as_bytes();
     let mut matches = Vec::new();
@@ -534,7 +534,7 @@ fn inner_pinyin_matches(input: &str) -> Vec<String> {
     matches
 }
 
-/// CJK Unified Ideograph runs (`[\u4E00-\u9FFF]+`) with JS UTF-16 offsets.
+/// CJK Unified Ideograph runs (`U+4E00..=U+9FFF`) with UTF-16 offsets.
 fn definition_links(definition: &str) -> Vec<DictionaryLink> {
     let mut links = Vec::new();
     let mut utf16_offset = 0;
@@ -564,7 +564,7 @@ fn definition_links(definition: &str) -> Vec<DictionaryLink> {
     links
 }
 
-/// JS canonical array-index property names (`0`..`2^32 - 2`, no leading zeros).
+/// Parses canonical numeric keys (`0`..`2^32 - 2`, no leading zeros).
 fn array_index_key(key: &str) -> Option<u32> {
     if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -847,7 +847,7 @@ mod tests {
     }
 
     #[test]
-    fn when_queries_are_numeric_simplified_words_then_js_object_key_order_is_used() {
+    fn when_queries_are_numeric_simplified_words_then_canonical_entry_order_is_used() {
         let dictionary = sample_dictionary();
         let entries = dictionary.get_entries(["119", "88", "你"]);
 

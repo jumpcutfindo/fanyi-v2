@@ -16,7 +16,7 @@ automatically. The directory names are the skill IDs:
 | --- | --- |
 | [rust-best-practices](../../.agents/skills/rust-best-practices/SKILL.md) | Writing, changing, refactoring, or debugging Rust. Includes `references/` digests of the Rust API guidelines, Effective Rust, Rust design patterns, Microsoft and Google guidelines. |
 | [rust-review](../../.agents/skills/rust-review/SKILL.md) | Reviewing a file, crate, or diff. Report findings with locations and rule citations. |
-| [rust-port](../../.agents/skills/rust-port/SKILL.md) | Porting Python, C, C++, Go, or JavaScript to Rust. Port tests first. Relevant to the planned Python dictionary and OCR ports. |
+| [rust-port](../../.agents/skills/rust-port/SKILL.md) | Porting Python, C, C++, Go, or JavaScript to Rust. Port tests first. |
 
 ## Source and license
 

@@ -1,8 +1,7 @@
-//! Port of the Fuse.js 7.1.0 search used by the Electron dictionary service:
-//! four equally weighted string keys, Bitap fuzzy matching with threshold 0.2,
-//! `location: 0`, `distance: 600`, `ignoreDiacritics: true`, and field-length
-//! norm scoring. See `docs/adr/0003-dictionary-in-rust.md` for the scoring
-//! behavior and accepted differences.
+//! Dictionary fuzzy search: four equally weighted fields (traditional,
+//! simplified, pinyin, definitions), Bitap matching with threshold 0.2,
+//! expected match location 0, distance 600, case/diacritic-insensitive
+//! normalization, and field-length norm scoring. Lower scores rank first.
 
 use std::collections::HashMap;
 
@@ -24,8 +23,8 @@ pub(super) struct SearchField {
     norm: f64,
 }
 
-/// A dictionary row's four searchable fields in Fuse key order:
-/// traditional, simplified, pinyin, definitions.
+/// A dictionary row's four searchable fields in order: traditional,
+/// simplified, pinyin, definitions.
 #[derive(Debug, Clone)]
 pub(super) struct SearchDocument {
     fields: [Option<SearchField>; 4],
@@ -51,7 +50,7 @@ impl SearchDocument {
     }
 }
 
-/// Matches Fuse's `stripDiacritics` and case folding for search input.
+/// Lowercases and strips diacritics for search input.
 pub(super) fn normalize_for_search(value: &str) -> String {
     value
         .to_lowercase()
@@ -60,15 +59,15 @@ pub(super) fn normalize_for_search(value: &str) -> String {
         .collect()
 }
 
-/// Fuse's field-length norm: `1 / sqrt(number of space-delimited tokens)`.
+/// Field-length norm: `1 / sqrt(number of space-delimited tokens)`.
 fn field_norm(value: &str) -> f64 {
     let token_count = value.split(' ').filter(|token| !token.is_empty()).count();
     let norm = 1.0 / (token_count as f64).sqrt();
     (norm * 1000.0).round() / 1000.0
 }
 
-/// Returns matching document indices ordered by ascending Fuse score, with
-/// ties kept in original document order.
+/// Returns matching document indices ordered by ascending score, with ties
+/// kept in original document order.
 pub(super) fn search_documents(query: &str, documents: &[SearchDocument]) -> Vec<usize> {
     let matcher = BitapSearch::new(query);
     let mut workspace = SearchWorkspace::default();
@@ -347,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn when_multiple_fields_match_then_score_matches_fuse_weighting() {
+    fn when_multiple_fields_match_then_field_weights_produce_expected_order() {
         let docs = [
             SearchDocument::new(["你好", "你好", "nǐ hǎo", "hello/hi"]),
             SearchDocument::new(["哈囉", "哈啰", "hā luō", "hello (loanword)"]),
