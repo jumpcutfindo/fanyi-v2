@@ -26,6 +26,13 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "resources": {
+      "resources/ocr/THIRD-PARTY-NOTICES.md": "ocr/THIRD-PARTY-NOTICES.md",
+      "resources/ocr/LICENSE-APACHE-2.0.txt": "ocr/LICENSE-APACHE-2.0.txt",
+      "resources/ocr/v6-small/PP-OCRv6_small_det.mnn": "ocr/v6-small/PP-OCRv6_small_det.mnn",
+      "resources/ocr/v6-small/PP-OCRv6_small_rec.mnn": "ocr/v6-small/PP-OCRv6_small_rec.mnn",
+      "resources/ocr/v6-small/ppocr_keys_v6_small.txt": "ocr/v6-small/ppocr_keys_v6_small.txt"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

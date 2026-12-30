@@ -1,8 +1,10 @@
+import { Buffer } from 'buffer';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTauriApi, installTauriApi, isTauriRuntime } from './tauri-api';
 
+import { OcrResponse } from '@shared/types/ocr';
 import {
   AddScreenshotPresetPayload,
   CustomScreenshotPreset,
@@ -216,5 +218,37 @@ describe('Tauri API facade', () => {
     await api.getScreenshotPresets();
 
     expect(invoke).toHaveBeenCalledWith('get_screenshot_presets');
+  });
+
+  it('When performing OCR on a screenshot, then it sends raw PNG bytes without base64', async () => {
+    const api = createTauriApi();
+    const screenshot = Buffer.from([137, 80, 78, 71]);
+    const response: OcrResponse = {
+      ocrResult: {
+        results: [
+          {
+            coordinates: [
+              [0, 0],
+              [100, 0],
+              [100, 20],
+              [0, 20],
+            ],
+            text: '你好世界',
+            confidence: 0.98,
+          },
+        ],
+        segmented_text: [],
+      },
+      translations: [],
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(response);
+
+    await expect(api.performOcrWithScreenshot(screenshot)).resolves.toBe(
+      response
+    );
+    expect(invoke).toHaveBeenCalledWith(
+      'perform_ocr_with_screenshot',
+      new Uint8Array([137, 80, 78, 71])
+    );
   });
 });

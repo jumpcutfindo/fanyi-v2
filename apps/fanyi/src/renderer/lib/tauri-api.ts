@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
-import { OcrStatus } from '@shared/types/ocr';
+import { OcrResponse, OcrStatus } from '@shared/types/ocr';
 import { UserPreferences } from '@shared/types/preferences';
 import {
   CustomScreenshotPreset,
@@ -74,7 +74,14 @@ export function createTauriApi(): Window['api'] {
     getOcrStatus: () => invoke<OcrStatus>('get_ocr_status'),
     onOcrStatusChanged: (listener) =>
       subscribeToEvent<OcrStatus>('ocr-status-changed', listener),
-    performOcrWithScreenshot: () => notPorted('performOcrWithScreenshot'),
+    performOcrWithScreenshot: (buffer) => {
+      const bytes = new Uint8Array(
+        buffer.buffer,
+        buffer.byteOffset,
+        buffer.byteLength
+      );
+      return invoke<OcrResponse>('perform_ocr_with_screenshot', bytes);
+    },
 
     getUsedKeybinds: () => invoke<string[]>('get_used_keybinds'),
     enableKeybinds: () => invoke<void>('enable_keybinds'),

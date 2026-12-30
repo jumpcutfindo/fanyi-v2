@@ -62,3 +62,8 @@ To profile the application,
 ### Building on MacOS
 
 On MacOS, if you wish to provide the icon to the application, the icon needs to be present in the `build` folder. Specifically, `apps/fanyi/build`.
+
+## Third-Party Notices
+
+Third-party component attribution and license notices are in
+[`apps/fanyi/src-tauri/resources/ocr/THIRD-PARTY-NOTICES.md`](apps/fanyi/src-tauri/resources/ocr/THIRD-PARTY-NOTICES.md).

@@ -23,3 +23,8 @@ uuid = { version = "1", features = ["v4"] }
 xcap = "0.9.11"
 image = { version = "0.25", default-features = false, features = ["png"] }
 tauri-plugin-global-shortcut = "2"
+ocr-rs = { version = "=2.4.1", features = ["mnn-static"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

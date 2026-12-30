@@ -4,9 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Copy the packaged Python OCR executable next to `src-tauri` under the
- * target-triple name Tauri expects for `bundle.externalBin`. S2-6 wires the
- * sidecar transport; until then this script is only a build helper.
+ * Legacy S2-1 helper that copied the Python OCR sidecar next to `src-tauri`
+ * under the target-triple name Tauri expects for `bundle.externalBin`. OCR is
+ * native and in-process since S2-6 (ADR 0005), so this script is unused and
+ * will be removed with the Electron/Python cleanup in S2-10.
  */
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));

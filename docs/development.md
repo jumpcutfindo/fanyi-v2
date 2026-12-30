@@ -26,19 +26,52 @@ Toolchain versions are pinned in `.nvmrc`, `packageManager` in `package.json`,
   script; don't commit it. Electron dev runs use an isolated dev user-data
   directory, separate from production (see `src/main/utils/dev-user-data.ts`).
 
+## Tauri / Native OCR prerequisites
+
+The Tauri host is in `apps/fanyi/src-tauri`; Electron remains the shippable
+host until S2-10. Native OCR (`ocr-rs` 2.4.1 + MNN) needs:
+
+- Node 24 (`node scripts/provision-rust.mjs`) and `tar` (bsdtar on Windows).
+- Network access once to download the pinned MNN prebuilt archive, the pinned
+  `libclang` 18.1.1 wheel on Windows, and the pinned PP-OCRv6 small model
+  files. All are verified by SHA-256; native tools cache in the gitignored
+  `apps/fanyi/src-tauri/.rust-deps/` and model payloads in the gitignored
+  `apps/fanyi/src-tauri/resources/ocr/v6-small/`.
+- On Linux: `libclang-dev` (CI installs it) plus the Tauri/X11 system
+  packages listed in `.github/workflows/main.yml`.
+- On Windows: MSVC Build Tools; no system LLVM install is required because the
+  script provisions `libclang.dll`. The crate builds with the static MSVC CRT
+  (`+crt-static` in `.cargo/config.toml`) to match MNN's prebuilt libraries
+  and avoid the `LNK4098` CRT mismatch.
+
+Run `pnpm setup:rust` after changing `scripts/provision-rust.mjs`, or just
+`pnpm check:rust` (it provisions first, then runs `cargo fmt --check`,
+`cargo clippy --all-targets -- -D warnings`, and `cargo test`). Direct
+`cargo` commands from the repository root work once provisioned because
+`.cargo/config.toml` points `MNN_LIB_DIR`, `MNN_INCLUDE_DIR`, and
+`LIBCLANG_PATH` at the cache.
+
+OCR models are provisioned into `apps/fanyi/src-tauri/resources/ocr/v6-small/`
+(PP-OCRv6 small detection, recognition, and charset; the downloaded payloads
+are gitignored while `README.md` and `SHA256SUMS` stay tracked). Dev reads them
+from that manifest path; production resolves them from Tauri's resource
+directory, which bundles only the model files plus `../THIRD-PARTY-NOTICES.md`
+and `../LICENSE-APACHE-2.0.txt`.
+
 ## Main commands
 
 Run from the repository root. The full script list lives in `package.json` and
 `apps/fanyi/package.json`.
 
-- `pnpm install` — install all workspaces.
-- `pnpm dev` — build OCR if needed, then start Electron + Vite.
-- `pnpm check` — full validation gate; never modifies files and must leave a
+- `pnpm install` - install all workspaces.
+- `pnpm dev` - build OCR if needed, then start Electron + Vite.
+- `pnpm setup:rust` - provision pinned MNN prebuilt and libclang for Tauri.
+- `pnpm check` - full validation gate; never modifies files and must leave a
   clean tree.
-- `pnpm fix` — apply mechanical lint/format fixes; re-run `pnpm check` after.
-- `pnpm check:rust` — Rust gate (`fmt`, `clippy -D warnings`, `test`) for
-  `apps/fanyi/src-tauri`.
-- `pnpm build` — build OCR and package the Electron app; slow, avoid casually.
+- `pnpm fix` - apply mechanical lint/format fixes; re-run `pnpm check` after.
+- `pnpm check:rust` - provision native OCR build inputs, then run the Rust gate
+  (`fmt`, `clippy -D warnings`, `test`) for `apps/fanyi/src-tauri`.
+- `pnpm build` - build OCR and package the Electron app; slow, avoid casually.
 
 ## Conventions — TypeScript / React
 

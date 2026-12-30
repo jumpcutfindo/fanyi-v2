@@ -3,11 +3,13 @@
 Stage 2 is a strangler migration from Electron to Tauri 2 while keeping the
 React renderer and the Python OCR sidecar. Electron remains the shippable host
 until the cutover slice. Decisions are recorded in
-[adr/0001-tauri-host.md](./adr/0001-tauri-host.md); the planned OCR transport
-and dictionary port are in [adr/0002-ocr-transport.md](./adr/0002-ocr-transport.md)
-and [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md), and the
+[adr/0001-tauri-host.md](./adr/0001-tauri-host.md); the planned dictionary port
+is in [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md), the
 hotkey screenshot handoff is in
-[adr/0004-screenshot-handoff.md](./adr/0004-screenshot-handoff.md).
+[adr/0004-screenshot-handoff.md](./adr/0004-screenshot-handoff.md), and native
+in-process OCR is in [adr/0005-native-ocr.md](./adr/0005-native-ocr.md).
+[adr/0002-ocr-transport.md](./adr/0002-ocr-transport.md) is superseded for
+Tauri; Electron keeps its Python sidecar until S2-10.
 
 ## Conventions for future slices
 
@@ -59,9 +61,30 @@ hotkey screenshot handoff is in
 - Renderer-only changes for the Tauri host go through `vite.tauri.config.ts`
   and the facade in `src/renderer/lib/tauri-api.ts`; leave the Electron Vite
   config and preload intact until cutover.
+- OCR in Tauri is native and in-process (`services/ocr.rs`, `ocr-rs` 2.4.1 +
+  static MNN, PP-OCRv6 small models provisioned into
+  `src-tauri/resources/ocr/v6-small` with tracked checksums and
+  `ocr/THIRD-PARTY-NOTICES.md` + license, gitignored model payloads, and only
+  runtime model/notice files bundled).
+  There is no OCR sidecar, `tauri-plugin-shell`, `externalBin`, temp PNG,
+  process-tree kill, or idle shutdown. Dev reads models from the manifest
+  `resources` directory; production reads them from `resource_dir()` under
+  `ocr/v6-small`. Status flows through `get_ocr_status` and
+  `ocr-status-changed` (`startup`/`available`/`unavailable`/`shutdown`);
+  `perform_ocr_with_screenshot` takes raw PNG bytes as the invoke body and
+  returns `OcrResponse` with empty `translations`/`segmented_text` until
+  S2-7/S2-8. See [adr/0005-native-ocr.md](./adr/0005-native-ocr.md).
+- Native OCR build inputs and model payloads are provisioned outside Cargo by
+  `scripts/provision-rust.mjs` (pinned MNN prebuilt + libclang + PP-OCRv6
+  small models, verified by SHA-256; native tools cache under
+  `apps/fanyi/src-tauri/.rust-deps`, models under the gitignored OCR resources
+  directory). `.cargo/config.toml` wires
+  `MNN_LIB_DIR`, `MNN_INCLUDE_DIR`, and `LIBCLANG_PATH`, and Windows builds
+  use the static CRT to match MNN. Build prerequisites are in
+  [development.md](./development.md).
 - Every Rust slice must pass `pnpm check:rust`; keep `Cargo.lock` committed and
-  the Rust CI job green. Adding `externalBin` will require deciding how CI
-  provides or stubs the sidecar binary.
+  the Rust CI jobs (Linux and Windows) green. `pnpm check:rust` runs the
+  provisioning script before fmt/clippy/test.
 - Screenshot captures stay at xcap's native resolution and store crop rectangles
   in native source pixels. Source ids are xcap-native (`screen:<monitor id>`
   and `window:<native window id>`) and resolve against the current xcap source

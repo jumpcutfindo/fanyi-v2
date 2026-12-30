@@ -45,6 +45,8 @@ config is for reference only and is not enabled in `Cargo.toml`.
   [../tauri-migration.md](../tauri-migration.md) and
   [ADR 0001](../adr/0001-tauri-host.md)), no unnecessary `unsafe`, and explicit
   error handling for commands and services.
-- Dictionary and OCR ports follow the planned decisions in
-  [ADR 0002](../adr/0002-ocr-transport.md) and
-  [ADR 0003](../adr/0003-dictionary-in-rust.md).
+- Dictionary and OCR choices follow the recorded decisions in
+  [ADR 0003](../adr/0003-dictionary-in-rust.md) and
+  [ADR 0005](../adr/0005-native-ocr.md) (Electron's Python fd/sidecar
+  transport in [ADR 0002](../adr/0002-ocr-transport.md) is superseded for
+  Tauri).
