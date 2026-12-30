@@ -648,9 +648,10 @@ mod tests {
     use std::sync::OnceLock;
 
     const SAMPLE_CEDICT: &str = include_str!("../../../tests/fixtures/dictionary_sample.u8");
-    const SAMPLE_PARITY: &str =
-        include_str!("../../../tests/fixtures/dictionary_sample_parity.json");
-    const REAL_PARITY: &str = include_str!("../../../tests/fixtures/dictionary_real_parity.json");
+    const SAMPLE_EXPECTED: &str =
+        include_str!("../../../tests/fixtures/dictionary_sample_expected.json");
+    const REAL_EXPECTED: &str =
+        include_str!("../../../tests/fixtures/dictionary_real_expected.json");
 
     fn sample_dictionary() -> LoadedDictionary {
         build_dictionary(parse_cedict(SAMPLE_CEDICT))
@@ -701,7 +702,7 @@ mod tests {
     }
 
     #[test]
-    fn when_parsing_entries_then_electron_pinyin_and_definition_conversion_is_preserved() {
+    fn when_parsing_entries_then_pinyin_and_definition_conversion_is_applied() {
         let raw = parse_cedict(
             "測試 测试 [ce4 shi4] /to test [ni3 hao3]/see 你好[Ni3]/see 见 [lv4 ma5]/\n",
         );
@@ -718,7 +719,7 @@ mod tests {
     }
 
     #[test]
-    fn when_entry_definitions_contain_cjk_runs_then_links_match_electron_utf16_offsets() {
+    fn when_entry_definitions_contain_cjk_runs_then_links_use_utf16_offsets() {
         let raw =
             parse_cedict("測試 测试 [ce4 shi4] /CL:臺|台[tai2]/hello 你好 and 世界!/emoji 😀見/\n");
         let dictionary = build_dictionary(raw);
@@ -819,7 +820,7 @@ mod tests {
     }
 
     #[test]
-    fn when_looking_up_entries_then_fallback_characters_duplicates_and_order_match_electron() {
+    fn when_looking_up_entries_then_fallback_characters_duplicates_and_order_are_expected() {
         let dictionary = sample_dictionary();
 
         let entries = dictionary.get_entries(["你好", "世界", "你好", "变体"]);
@@ -860,10 +861,10 @@ mod tests {
     }
 
     #[test]
-    fn when_searching_sample_fixture_then_results_match_electron_parity_fixture() {
+    fn when_searching_sample_fixture_then_results_match_expected_fixture() {
         let dictionary = sample_dictionary();
         let fixture: serde_json::Value =
-            serde_json::from_str(SAMPLE_PARITY).expect("fixture JSON should parse");
+            serde_json::from_str(SAMPLE_EXPECTED).expect("fixture JSON should parse");
         let searches = fixture["searches"]
             .as_array()
             .expect("fixture searches should be an array");
@@ -977,10 +978,10 @@ mod tests {
     }
 
     #[test]
-    fn when_real_cedict_is_loaded_then_word_count_and_parity_queries_match_electron() {
+    fn when_real_cedict_is_loaded_then_word_count_and_queries_match_expected_results() {
         let dictionary = real_dictionary();
         let fixture: serde_json::Value =
-            serde_json::from_str(REAL_PARITY).expect("real fixture JSON should parse");
+            serde_json::from_str(REAL_EXPECTED).expect("real fixture JSON should parse");
 
         assert_eq!(
             dictionary.word_map.len() as u64,

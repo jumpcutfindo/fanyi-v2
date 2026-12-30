@@ -14,8 +14,8 @@ Python OCR sidecar. Tauri has no Node runtime in the core.
 ## Decision
 
 Port the dictionary service to Rust in Stage 2, split into a read-only slice
-(S2-7: default CEDICT loading, search, parity fixtures) and a later CRUD slice
-(S2-8: local dictionaries, entry CRUD, and OCR dictionary/tokenizer
+(S2-7: default CEDICT loading, search, expected-result fixtures) and a later
+CRUD slice (S2-8: local dictionaries, entry CRUD, and OCR dictionary/tokenizer
 integration). Do not keep a Node dictionary sidecar and do not move dictionary
 search into the renderer.
 
@@ -36,10 +36,12 @@ matcher.
 
 ## Consequences
 
-- Pinyin conversion matches `pinyin-pro` 3.27.0 `numToSymbol` per token,
-  including neutral-tone tokens and key-priority quirks (`lve4` → `lvè`);
-  uppercase definitions are lowercased by callers as before. Parity fixtures
-  cover the fixed query set on a focused fixture and a small real-CEDICT set.
+- Pinyin conversion uses `pinyin_pro` 3.29.4 (`pinyin_pro::convert` with
+  `NumToSymbol`) and matches the Electron `pinyin-pro` 3.27.0 output for all
+  1598 unique CEDICT pinyin tokens, including neutral tones and key-priority
+  quirks (`lve4` → `lvè`); uppercase definitions are lowercased by callers as
+  before. Expected-result fixtures cover a focused CEDICT file and a small
+  real-CEDICT query set.
 - Search matches Electron behavior intentionally, including that numeric
   pinyin queries such as `ni3 hao3` do not match converted pinyin (queries
   should use tone marks or plain letters) and that raw `variant of` rows can

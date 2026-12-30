@@ -49,8 +49,9 @@ lifecycle behavior. For a real desktop smoke (Windows, isolated dev data):
 ## Manual Tauri dictionary verification
 
 Automated Rust tests cover CEDICT parsing, pinyin/definition conversion,
-links, lookup fallback, search parity fixtures, and error paths; Vitest covers
-the renderer facade. For a real desktop smoke (Windows, isolated dev data):
+links, lookup fallback, expected search results, and error paths; Vitest
+covers the renderer facade. For a real desktop smoke (Windows, isolated dev
+data):
 
 - Start the Tauri host with `pnpm --filter fanyi tauri dev` (dev reads
   `apps/fanyi/public/cedict_ts.u8`; production resolves the bundled
@@ -58,9 +59,10 @@ the renderer facade. For a real desktop smoke (Windows, isolated dev data):
   `Default (CEDICT)` appears with 117392 words.
 - Search safe Chinese, English, and pinyin terms (for example `你好`, `hello`,
   `ni hao`, `nǐ hǎo`) and confirm results render; select an entry to open the
-  read-only entry view. Numeric pinyin queries such as `ni3 hao3` intentionally
-  produce no results (Electron parity). Selecting the default dictionary
-  filters to it; local dictionary CRUD remains unavailable until S2-8.
+  read-only entry view. Numeric pinyin queries such as `ni3 hao3` produce no
+  results because entries are stored with tone marks. Selecting the default
+  dictionary filters to it; local dictionary CRUD remains unavailable until
+  S2-8.
 - Confirm Tauri spawns no `fanyi_ocr`/Python child process and only the
   isolated `fanyi-dev` data directory is used; never touch production
   `%APPDATA%/fanyi`.

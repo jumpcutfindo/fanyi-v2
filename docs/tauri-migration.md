@@ -78,14 +78,15 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   lazy, thread-safe, background-started load from `../public/cedict_ts.u8` in
   dev or `resource_dir()/cedict_ts.u8` in production (bundled via
   `tauri.conf.json`); missing/corrupt files return clear errors. Pinyin
-  conversion and Fuse.js search are parity ports with fixtures; accepted
-  differences are recorded in [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md)
-  (notably `space: "specific"` with `dictionaryId: "default"` now searches
-  the default dictionary, and numeric pinyin queries such as `ni3 hao3` still
-  do not match converted pinyin). The facade revives dictionary dates to
-  `Date`; `get_dictionaries`, `search_dictionaries`, and
-  `get_dictionary_entry_of_word` are wired, while local dictionary CRUD stays
-  not-ported and OCR translations/segmentation stay empty until S2-8.
+  conversion uses `pinyin_pro` 3.29.4 and search ports Fuse.js scoring, both
+  covered by expected-result fixtures; accepted differences are recorded in
+  [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md)
+  (notably `space: "specific"` with `dictionaryId: "default"` searches the
+  default dictionary, and numeric pinyin queries such as `ni3 hao3` do not
+  match converted pinyin). The facade revives dictionary dates to `Date`;
+  `get_dictionaries`, `search_dictionaries`, and `get_dictionary_entry_of_word`
+  are wired, while local dictionary CRUD stays not-ported and OCR
+  translations/segmentation stay empty until S2-8.
 - Native OCR build inputs and model payloads are provisioned outside Cargo by
   `scripts/provision-rust.mjs` (pinned MNN prebuilt + libclang + PP-OCRv6
   small models, verified by SHA-256; native tools cache under

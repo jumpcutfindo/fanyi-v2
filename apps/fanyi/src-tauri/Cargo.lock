@@ -1325,6 +1325,7 @@ version = "2.0.1"
 dependencies = [
  "image",
  "ocr-rs",
+ "pinyin_pro",
  "serde",
  "serde_json",
  "tauri",
@@ -3510,6 +3511,15 @@ name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
+name = "pinyin_pro"
+version = "3.29.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6ef145a97b5cb42183eb967529942f003d2dd82a41f288027564d60beb99312"
+dependencies = [
+ "regex",
+]
 
 [[package]]
 name = "piper"

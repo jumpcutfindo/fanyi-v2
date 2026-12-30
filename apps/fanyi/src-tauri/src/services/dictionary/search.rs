@@ -1,8 +1,8 @@
 //! Port of the Fuse.js 7.1.0 search used by the Electron dictionary service:
 //! four equally weighted string keys, Bitap fuzzy matching with threshold 0.2,
 //! `location: 0`, `distance: 600`, `ignoreDiacritics: true`, and field-length
-//! norm scoring. See `docs/adr/0003-dictionary-in-rust.md` for the parity
-//! contract.
+//! norm scoring. See `docs/adr/0003-dictionary-in-rust.md` for the scoring
+//! behavior and accepted differences.
 
 use std::collections::HashMap;
 

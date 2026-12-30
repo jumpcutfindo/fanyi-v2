@@ -1,5 +1,5 @@
-# Focused CEDICT fixture used by the dictionary parity tests.
-# It mirrors the CC-CEDICT line format but is not shipped data.
+# Focused CEDICT fixture used by the dictionary expected-result tests.
+# It matches the CC-CEDICT line format but is not shipped data.
 INVALID LINE
 ORPHAN [ni3] /no second token/
 
