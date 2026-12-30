@@ -1,0 +1,306 @@
+{
+  "wordCount": 117392,
+  "searches": [
+    {
+      "name": "empty first page",
+      "query": "",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "simplified": "88",
+          "traditional": "88",
+          "pinyin": "bā bā",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "110",
+          "traditional": "110",
+          "pinyin": "yāo yāo líng",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "119",
+          "traditional": "119",
+          "pinyin": "yāo yāo jiǔ",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "120",
+          "traditional": "120",
+          "pinyin": "yāo èr líng",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "421",
+          "traditional": "421",
+          "pinyin": "sì èr yī",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "996",
+          "traditional": "996",
+          "pinyin": "jiǔ jiǔ liù",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "%",
+          "traditional": "%",
+          "pinyin": "pā",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "11区",
+          "traditional": "11區",
+          "pinyin": "shí yī qū",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "2019冠状病毒病",
+          "traditional": "2019冠狀病毒病",
+          "pinyin": "èr líng yī jiǔ guān zhuàng bìng dú bìng",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "21三体综合症",
+          "traditional": "21三體綜合症",
+          "pinyin": "èr shí yī sān tǐ zōng hé zhèng",
+          "definitionCount": 1
+        }
+      ]
+    },
+    {
+      "name": "exact simplified hello",
+      "query": "你好",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "simplified": "你好",
+          "traditional": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitionCount": 1
+        }
+      ]
+    },
+    {
+      "name": "pinyin joined",
+      "query": "nihao",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "simplified": "袅",
+          "traditional": "嫋",
+          "pinyin": "niǎo",
+          "definitionCount": 6
+        },
+        {
+          "simplified": "嬲",
+          "traditional": "嬲",
+          "pinyin": "niǎo",
+          "definitionCount": 2
+        },
+        {
+          "simplified": "尿",
+          "traditional": "尿",
+          "pinyin": "niào",
+          "definitionCount": 8
+        },
+        {
+          "simplified": "溺",
+          "traditional": "溺",
+          "pinyin": "nì",
+          "definitionCount": 4
+        },
+        {
+          "simplified": "脲",
+          "traditional": "脲",
+          "pinyin": "niào",
+          "definitionCount": 3
+        },
+        {
+          "simplified": "茑",
+          "traditional": "蔦",
+          "pinyin": "niǎo",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "鸟",
+          "traditional": "鳥",
+          "pinyin": "niǎo",
+          "definitionCount": 6
+        },
+        {
+          "simplified": "你好",
+          "traditional": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "尿尿",
+          "traditional": "尿尿",
+          "pinyin": "niào niào",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "尿布",
+          "traditional": "尿布",
+          "pinyin": "niào bù",
+          "definitionCount": 1
+        }
+      ]
+    },
+    {
+      "name": "definition word",
+      "query": "hello",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "simplified": "你好",
+          "traditional": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "凯蒂猫",
+          "traditional": "凱蒂貓",
+          "pinyin": "kǎi dì māo",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "哈喽",
+          "traditional": "哈嘍",
+          "pinyin": "hā lóu",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "哈啰",
+          "traditional": "哈囉",
+          "pinyin": "hā luō",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "哈罗",
+          "traditional": "哈羅",
+          "pinyin": "hā luó",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "您好",
+          "traditional": "您好",
+          "pinyin": "nín hǎo",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "哈啰出行",
+          "traditional": "哈囉出行",
+          "pinyin": "hā luō chū xíng",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "喂",
+          "traditional": "喂",
+          "pinyin": "wéi",
+          "definitionCount": 4
+        },
+        {
+          "simplified": "奥赛罗",
+          "traditional": "奧賽羅",
+          "pinyin": "ào sài luó",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "午安",
+          "traditional": "午安",
+          "pinyin": "wǔ ān",
+          "definitionCount": 2
+        }
+      ]
+    },
+    {
+      "name": "typo query",
+      "query": "hellp",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "simplified": "壁助",
+          "traditional": "壁助",
+          "pinyin": "bì zhù",
+          "definitionCount": 2
+        },
+        {
+          "simplified": "有帮助",
+          "traditional": "有幫助",
+          "pinyin": "yǒu bāng zhù",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "无措",
+          "traditional": "無措",
+          "pinyin": "wú cuò",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "直升机坪",
+          "traditional": "直升機坪",
+          "pinyin": "zhí shēng jī píng",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "你好",
+          "traditional": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "凯蒂猫",
+          "traditional": "凱蒂貓",
+          "pinyin": "kǎi dì māo",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "哈喽",
+          "traditional": "哈嘍",
+          "pinyin": "hā lóu",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "哈啰",
+          "traditional": "哈囉",
+          "pinyin": "hā luō",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "哈罗",
+          "traditional": "哈羅",
+          "pinyin": "hā luó",
+          "definitionCount": 1
+        },
+        {
+          "simplified": "地狱",
+          "traditional": "地獄",
+          "pinyin": "dì yù",
+          "definitionCount": 4
+        }
+      ]
+    }
+  ]
+}

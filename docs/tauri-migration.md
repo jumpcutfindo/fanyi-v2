@@ -73,7 +73,19 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   `ocr-status-changed` (`startup`/`available`/`unavailable`/`shutdown`);
   `perform_ocr_with_screenshot` takes raw PNG bytes as the invoke body and
   returns `OcrResponse` with empty `translations`/`segmented_text` until
-  S2-7/S2-8. See [adr/0005-native-ocr.md](./adr/0005-native-ocr.md).
+  S2-8. See [adr/0005-native-ocr.md](./adr/0005-native-ocr.md).
+- Dictionary core is read-only CEDICT in `services/dictionary/` (S2-7):
+  lazy, thread-safe, background-started load from `../public/cedict_ts.u8` in
+  dev or `resource_dir()/cedict_ts.u8` in production (bundled via
+  `tauri.conf.json`); missing/corrupt files return clear errors. Pinyin
+  conversion and Fuse.js search are parity ports with fixtures; accepted
+  differences are recorded in [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md)
+  (notably `space: "specific"` with `dictionaryId: "default"` now searches
+  the default dictionary, and numeric pinyin queries such as `ni3 hao3` still
+  do not match converted pinyin). The facade revives dictionary dates to
+  `Date`; `get_dictionaries`, `search_dictionaries`, and
+  `get_dictionary_entry_of_word` are wired, while local dictionary CRUD stays
+  not-ported and OCR translations/segmentation stay empty until S2-8.
 - Native OCR build inputs and model payloads are provisioned outside Cargo by
   `scripts/provision-rust.mjs` (pinned MNN prebuilt + libclang + PP-OCRv6
   small models, verified by SHA-256; native tools cache under

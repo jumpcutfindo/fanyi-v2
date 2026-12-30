@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
+import { DictionaryEntry, DictionaryMinimal } from '@shared/types/dictionary';
 import { OcrResponse, OcrStatus } from '@shared/types/ocr';
 import { UserPreferences } from '@shared/types/preferences';
 import {
@@ -16,6 +17,14 @@ import {
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
+
+type SerializedDictionaryMinimal = Omit<
+  DictionaryMinimal,
+  'createdOn' | 'modifiedOn'
+> & {
+  createdOn: string;
+  modifiedOn: string;
+};
 
 function notPorted<T>(method: string): Promise<T> {
   return Promise.reject(new Error(`${method} is not ported to Tauri yet`));
@@ -94,12 +103,25 @@ export function createTauriApi(): Window['api'] {
     takeTriggeredScreenshot: (token) =>
       invoke<ArrayBuffer>('take_triggered_screenshot', { token }),
 
-    getDictionaryEntryOfWord: () => notPorted('getDictionaryEntryOfWord'),
+    getDictionaryEntryOfWord: (word) =>
+      invoke<DictionaryEntry | null>('get_dictionary_entry_of_word', { word }),
     createDictionaryEntry: () => notPorted('createDictionaryEntry'),
     deleteDictionaryEntry: () => notPorted('deleteDictionaryEntry'),
     updateDictionaryEntry: () => notPorted('updateDictionaryEntry'),
-    getDictionaries: () => Promise.resolve([]),
-    searchDictionaries: () => notPorted('searchDictionaries'),
+    getDictionaries: async () => {
+      const dictionaries =
+        await invoke<SerializedDictionaryMinimal[]>('get_dictionaries');
+      return dictionaries.map((dictionary) => ({
+        ...dictionary,
+        createdOn: new Date(dictionary.createdOn),
+        modifiedOn: new Date(dictionary.modifiedOn),
+      }));
+    },
+    searchDictionaries: (queryString, options) =>
+      invoke<DictionaryEntry[]>('search_dictionaries', {
+        queryString,
+        options,
+      }),
     createDictionary: () => notPorted('createDictionary'),
     deleteDictionary: () => notPorted('deleteDictionary'),
     updateDictionary: () => notPorted('updateDictionary'),

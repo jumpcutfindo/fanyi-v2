@@ -25,6 +25,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 tauri-plugin-global-shortcut = "2"
 ocr-rs = { version = "=2.4.1", features = ["mnn-static"] }
 tokio = { version = "1", features = ["rt", "sync", "time"] }
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

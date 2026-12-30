@@ -1,0 +1,1230 @@
+{
+  "wordCount": 33,
+  "entries": {
+    "你好": {
+      "id": "79bf2d4b-4cef-4866-8c34-0ae3257519ea",
+      "traditional": "你好",
+      "simplified": "你好",
+      "pinyin": "nǐ hǎo",
+      "definitions": [
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "hello",
+          "links": []
+        },
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "hi",
+          "links": []
+        }
+      ]
+    },
+    "电脑": {
+      "id": "c8fb9716-3b34-4b2c-a091-38ee94d6d2d9",
+      "traditional": "電腦",
+      "simplified": "电脑",
+      "pinyin": "diàn nǎo",
+      "definitions": [
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "computer",
+          "links": []
+        },
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "CL:臺|台[tái]",
+          "links": [
+            {
+              "word": "臺",
+              "start": 3
+            },
+            {
+              "word": "台",
+              "start": 5
+            }
+          ]
+        }
+      ]
+    },
+    "成功": {
+      "id": "bbd5d14e-9a55-40ce-94e0-88687682e603",
+      "traditional": "成功",
+      "simplified": "成功",
+      "pinyin": "chéng gōng",
+      "definitions": [
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "success",
+          "links": []
+        },
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "to succeed",
+          "links": []
+        },
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "successful",
+          "links": []
+        }
+      ]
+    },
+    "变体": null,
+    "见": {
+      "id": "6883b9aa-5706-4249-809e-63edfafbd4c6",
+      "traditional": "見",
+      "simplified": "见",
+      "pinyin": "jiàn",
+      "definitions": [
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "to see",
+          "links": []
+        },
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "to meet",
+          "links": []
+        },
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "to appear",
+          "links": []
+        }
+      ]
+    },
+    "你": {
+      "id": "32e94904-006b-43ac-8ea8-bdf73dc700c4",
+      "traditional": "你",
+      "simplified": "你",
+      "pinyin": "nǐ",
+      "definitions": [
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "you (informal, as opposed to courteous 您[ní])",
+          "links": [
+            {
+              "word": "您",
+              "start": 39
+            }
+          ]
+        },
+        {
+          "sourceDictionaryName": "Default (CEDICT)",
+          "dictionaryType": "system",
+          "definition": "second person",
+          "links": []
+        }
+      ]
+    }
+  },
+  "searches": [
+    {
+      "name": "empty first page",
+      "query": "",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "88",
+          "simplified": "88",
+          "pinyin": "bā bā",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "(Internet slang) bye-bye",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "119",
+          "simplified": "119",
+          "pinyin": "yāo yāo jiǔ",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "emergency number",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "你",
+          "simplified": "你",
+          "pinyin": "nǐ",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "you (informal, as opposed to courteous 您[ní])",
+              "links": [
+                {
+                  "word": "您",
+                  "start": 39
+                }
+              ]
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "second person",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "好",
+          "simplified": "好",
+          "pinyin": "hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "good",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "well",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "fine",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "你好",
+          "simplified": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hi",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "您好",
+          "simplified": "您好",
+          "pinyin": "nín hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello (polite)",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "you (courteous, as opposed to informal 你[nǐ])",
+              "links": [
+                {
+                  "word": "你",
+                  "start": 39
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "traditional": "世界",
+          "simplified": "世界",
+          "pinyin": "shì jiè",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "world",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "中國",
+          "simplified": "中国",
+          "pinyin": "zhōng guó",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "China",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "Chinese",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "China (duplicate simplified entry)",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "電腦",
+          "simplified": "电脑",
+          "pinyin": "diàn nǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "CL:臺|台[tái]",
+              "links": [
+                {
+                  "word": "臺",
+                  "start": 3
+                },
+                {
+                  "word": "台",
+                  "start": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "traditional": "計算機",
+          "simplified": "计算机",
+          "pinyin": "jì suàn jī",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "calculator",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "CL:臺|台[tái]",
+              "links": [
+                {
+                  "word": "臺",
+                  "start": 3
+                },
+                {
+                  "word": "台",
+                  "start": 5
+                }
+              ]
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer (duplicate simplified entry)",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty pagination",
+      "query": "",
+      "options": {
+        "space": "all",
+        "offset": 2,
+        "limit": 3
+      },
+      "results": [
+        {
+          "traditional": "你",
+          "simplified": "你",
+          "pinyin": "nǐ",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "you (informal, as opposed to courteous 您[ní])",
+              "links": [
+                {
+                  "word": "您",
+                  "start": 39
+                }
+              ]
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "second person",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "好",
+          "simplified": "好",
+          "pinyin": "hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "good",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "well",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "fine",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "你好",
+          "simplified": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hi",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exact simplified",
+      "query": "你好",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "你好",
+          "simplified": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hi",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "你好嗎",
+          "simplified": "你好吗",
+          "pinyin": "nǐ hǎo ma5",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "how are you?",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exact traditional",
+      "query": "電腦",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "電腦",
+          "simplified": "电脑",
+          "pinyin": "diàn nǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "CL:臺|台[tái]",
+              "links": [
+                {
+                  "word": "臺",
+                  "start": 3
+                },
+                {
+                  "word": "台",
+                  "start": 5
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exact traditional china",
+      "query": "中國",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "中國",
+          "simplified": "中国",
+          "pinyin": "zhōng guó",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "China",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "Chinese",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "China (duplicate simplified entry)",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pinyin with tone marks",
+      "query": "nǐ hǎo",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "你好",
+          "simplified": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hi",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "你好嗎",
+          "simplified": "你好吗",
+          "pinyin": "nǐ hǎo ma5",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "how are you?",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "您好",
+          "simplified": "您好",
+          "pinyin": "nín hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello (polite)",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "you (courteous, as opposed to informal 你[nǐ])",
+              "links": [
+                {
+                  "word": "你",
+                  "start": 39
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pinyin without tone marks",
+      "query": "ni hao",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "你好",
+          "simplified": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hi",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "你好嗎",
+          "simplified": "你好吗",
+          "pinyin": "nǐ hǎo ma5",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "how are you?",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "您好",
+          "simplified": "您好",
+          "pinyin": "nín hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello (polite)",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "you (courteous, as opposed to informal 你[nǐ])",
+              "links": [
+                {
+                  "word": "你",
+                  "start": 39
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pinyin joined",
+      "query": "nihao",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "你好",
+          "simplified": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hi",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "你好嗎",
+          "simplified": "你好吗",
+          "pinyin": "nǐ hǎo ma5",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "how are you?",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pinyin with digits",
+      "query": "ni3 hao3",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": []
+    },
+    {
+      "name": "definition word",
+      "query": "computer",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "電腦",
+          "simplified": "电脑",
+          "pinyin": "diàn nǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "CL:臺|台[tái]",
+              "links": [
+                {
+                  "word": "臺",
+                  "start": 3
+                },
+                {
+                  "word": "台",
+                  "start": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "traditional": "計算機",
+          "simplified": "计算机",
+          "pinyin": "jì suàn jī",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "calculator",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "CL:臺|台[tái]",
+              "links": [
+                {
+                  "word": "臺",
+                  "start": 3
+                },
+                {
+                  "word": "台",
+                  "start": 5
+                }
+              ]
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer (duplicate simplified entry)",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "definition phrase",
+      "query": "to learn",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "學習",
+          "simplified": "学习",
+          "pinyin": "xué xí",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "to learn",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "learning",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "partial query",
+      "query": "compu",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "電腦",
+          "simplified": "电脑",
+          "pinyin": "diàn nǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "CL:臺|台[tái]",
+              "links": [
+                {
+                  "word": "臺",
+                  "start": 3
+                },
+                {
+                  "word": "台",
+                  "start": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "traditional": "計算機",
+          "simplified": "计算机",
+          "pinyin": "jì suàn jī",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "calculator",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "CL:臺|台[tái]",
+              "links": [
+                {
+                  "word": "臺",
+                  "start": 3
+                },
+                {
+                  "word": "台",
+                  "start": 5
+                }
+              ]
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "computer (duplicate simplified entry)",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "typo query",
+      "query": "hellp",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "你好",
+          "simplified": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hi",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "您好",
+          "simplified": "您好",
+          "pinyin": "nín hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello (polite)",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "you (courteous, as opposed to informal 你[nǐ])",
+              "links": [
+                {
+                  "word": "你",
+                  "start": 39
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "traditional-only character",
+      "query": "見",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "見",
+          "simplified": "见",
+          "pinyin": "jiàn",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "to see",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "to meet",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "to appear",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "再見",
+          "simplified": "再见",
+          "pinyin": "zài jiàn",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "goodbye",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "see you again",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "variant fallback",
+      "query": "变体",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "變",
+          "simplified": "变",
+          "pinyin": "biàn",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "to change",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "to become",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "體",
+          "simplified": "体",
+          "pinyin": "tǐ",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "body",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "form",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "style",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "numeric simplified",
+      "query": "119",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "119",
+          "simplified": "119",
+          "pinyin": "yāo yāo jiǔ",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "emergency number",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no results",
+      "query": "zzzzzz",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": []
+    },
+    {
+      "name": "specific missing id",
+      "query": "你好",
+      "options": {
+        "space": "specific",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": [
+        {
+          "traditional": "你好",
+          "simplified": "你好",
+          "pinyin": "nǐ hǎo",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hello",
+              "links": []
+            },
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "hi",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "你好嗎",
+          "simplified": "你好吗",
+          "pinyin": "nǐ hǎo ma5",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "how are you?",
+              "links": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "specific unknown id",
+      "query": "你好",
+      "options": {
+        "space": "specific",
+        "dictionaryId": "missing",
+        "offset": 0,
+        "limit": 10
+      },
+      "results": []
+    },
+    {
+      "name": "pagination first page",
+      "query": "a",
+      "options": {
+        "space": "all",
+        "offset": 0,
+        "limit": 2
+      },
+      "results": [
+        {
+          "traditional": "88",
+          "simplified": "88",
+          "pinyin": "bā bā",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "(Internet slang) bye-bye",
+              "links": []
+            }
+          ]
+        },
+        {
+          "traditional": "119",
+          "simplified": "119",
+          "pinyin": "yāo yāo jiǔ",
+          "definitions": [
+            {
+              "sourceDictionaryName": "Default (CEDICT)",
+              "dictionaryType": "system",
+              "definition": "emergency number",
+              "links": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

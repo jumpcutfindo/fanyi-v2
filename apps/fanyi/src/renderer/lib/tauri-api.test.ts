@@ -4,6 +4,11 @@ import { listen } from '@tauri-apps/api/event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTauriApi, installTauriApi, isTauriRuntime } from './tauri-api';
 
+import {
+  DictionaryEntry,
+  DictionaryMinimal,
+  DictionarySearchOptions,
+} from '@shared/types/dictionary';
 import { OcrResponse } from '@shared/types/ocr';
 import {
   AddScreenshotPresetPayload,
@@ -72,12 +77,99 @@ describe('Tauri API facade', () => {
     expect(window.api).not.toBe(electronApi);
   });
 
-  it('rejects methods that are not ported yet', async () => {
+  it('rejects local dictionary CRUD methods that are not ported yet', async () => {
     const api = createTauriApi();
 
-    await expect(api.getDictionaryEntryOfWord('你好')).rejects.toThrow(
+    await expect(api.createDictionary({ name: 'Custom' })).rejects.toThrow(
       'not ported to Tauri yet'
     );
+  });
+
+  it('When looking up a dictionary word, then it invokes get_dictionary_entry_of_word', async () => {
+    const api = createTauriApi();
+    const entry: DictionaryEntry = {
+      id: 'entry-id',
+      traditional: '你好',
+      simplified: '你好',
+      pinyin: 'nǐ hǎo',
+      definitions: [
+        {
+          definition: 'hello',
+          sourceDictionaryName: 'Default (CEDICT)',
+          dictionaryType: 'system',
+          links: [],
+        },
+      ],
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(entry);
+
+    await expect(api.getDictionaryEntryOfWord('你好')).resolves.toBe(entry);
+    expect(invoke).toHaveBeenCalledWith('get_dictionary_entry_of_word', {
+      word: '你好',
+    });
+  });
+
+  it('When searching dictionaries, then it invokes search_dictionaries with the query and options', async () => {
+    const api = createTauriApi();
+    const options: DictionarySearchOptions = {
+      space: 'all',
+      offset: 0,
+      limit: 20,
+    };
+    const entries: DictionaryEntry[] = [
+      {
+        id: 'entry-id',
+        traditional: '電腦',
+        simplified: '电脑',
+        pinyin: 'diàn nǎo',
+        definitions: [
+          {
+            definition: 'computer',
+            sourceDictionaryName: 'Default (CEDICT)',
+            dictionaryType: 'system',
+            links: [],
+          },
+        ],
+      },
+    ];
+    vi.mocked(invoke).mockResolvedValueOnce(entries);
+
+    await expect(api.searchDictionaries('电脑', options)).resolves.toEqual(
+      entries
+    );
+    expect(invoke).toHaveBeenCalledWith('search_dictionaries', {
+      queryString: '电脑',
+      options,
+    });
+  });
+
+  it('When reading dictionaries, then it invokes get_dictionaries and revives dates', async () => {
+    const api = createTauriApi();
+    const createdOn = '2026-01-01T00:00:00.000Z';
+    const modifiedOn = '2026-01-02T00:00:00.000Z';
+    vi.mocked(invoke).mockResolvedValueOnce([
+      {
+        id: 'default',
+        type: 'system',
+        name: 'Default (CEDICT)',
+        createdOn,
+        modifiedOn,
+        wordCount: 117392,
+      },
+    ]);
+    const expected: DictionaryMinimal[] = [
+      {
+        id: 'default',
+        type: 'system',
+        name: 'Default (CEDICT)',
+        createdOn: new Date(createdOn),
+        modifiedOn: new Date(modifiedOn),
+        wordCount: 117392,
+      },
+    ];
+
+    await expect(api.getDictionaries()).resolves.toEqual(expected);
+    expect(invoke).toHaveBeenCalledWith('get_dictionaries');
   });
 
   it('opens external links through the Tauri command', async () => {
@@ -87,12 +179,6 @@ describe('Tauri API facade', () => {
     await api.openExternalLink(url);
 
     expect(invoke).toHaveBeenCalledWith('open_external_link', { url });
-  });
-
-  it('returns empty arrays where the existing type requires one', async () => {
-    const api = createTauriApi();
-
-    await expect(api.getDictionaries()).resolves.toEqual([]);
   });
 
   it('When reading used keybinds, then it invokes get_used_keybinds', async () => {

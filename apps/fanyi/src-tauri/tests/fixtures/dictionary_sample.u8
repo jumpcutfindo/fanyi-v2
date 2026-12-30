@@ -1,0 +1,41 @@
+# Focused CEDICT fixture used by the dictionary parity tests.
+# It mirrors the CC-CEDICT line format but is not shipped data.
+INVALID LINE
+ORPHAN [ni3] /no second token/
+
+你 你 [ni3] /you (informal, as opposed to courteous 您[ni2])/second person/
+好 好 [hao3] /good/well/fine/
+你好 你好 [ni3 hao3] /hello/hi/
+您好 您好 [nin2 hao3] /hello (polite)/you (courteous, as opposed to informal 你[ni3])/
+世界 世界 [shi4 jie4] /world/
+中國 中国 [Zhong1 guo2] /China/Chinese/
+中国 中国 [zhong1 guo2] /China (duplicate simplified entry)/
+電腦 电脑 [dian4 nao3] /computer/CL:臺|台[tai2]/
+計算機 计算机 [ji4 suan4 ji1] /computer/calculator/CL:臺|台[tai2]/
+计算机 计算机 [ji4 suan4 ji1] /computer (duplicate simplified entry)/
+成功 成功 [cheng2 gong1] /success/to succeed/successful/
+测试 测试 [ce4 shi4] /to test/test/measurement/
+蘋果 苹果 [ping2 guo3] /apple/
+學習 学习 [xue2 xi2] /to learn/learning/
+工作 工作 [gong1 zuo4] /work/job/to work/
+再見 再见 [zai4 jian4] /goodbye/see you again/
+謝謝 谢谢 [xie4 xie5] /thanks/thank you/
+朋友 朋友 [peng2 you5] /friend/
+老師 老师 [lao3 shi1] /teacher/CL:個|个[ge4]/
+學生 学生 [xue2 sheng1] /student/schoolchild/
+翻譯 翻译 [fan1 yi4] /to translate/translator/translation/
+工具 工具 [gong1 ju4] /tool/implement/utensil/means (to achieve a goal)/
+漂亮 漂亮 [piao4 liang5] /pretty/beautiful/
+便宜 便宜 [pian2 yi5] /cheap/
+綠色 绿色 [lv4 se4] /green color/
+女人 女人 [nu:3 ren2] /woman/
+變 变 [bian4] /to change/to become/
+體 体 [ti3] /body/form/style/
+變體 变体 [bian4 ti3] /variant of 變體|变体[bian4 ti3]/alternative form/
+見 见 [jian4] /to see/to meet/to appear/
+你好嗎 你好吗 [ni3 hao3 ma5] /how are you?/
+嗯 嗯 [en1] /interjection indicating approval/
+119 119 [yao1 yao1 jiu3] /emergency number/
+88 88 [ba1 ba1] /(Internet slang) bye-bye/
+重複 重复 [chong2 fu4] /to repeat/duplicate/
+成功學 成功学 [cheng2 gong1 xue2] /successology (pseudo-science)/
