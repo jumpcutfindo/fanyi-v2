@@ -33,7 +33,7 @@ Latin-script languages including Finnish.
   `apps/fanyi/src-tauri/resources/ocr/v6-small/`. The model payloads are not
   committed; `scripts/provision-rust.mjs` downloads them from a pinned
   `ocr-rs` v2.4.1 commit and verifies their SHA-256 values, while checksums,
-  attribution, and licensing metadata stay tracked in git.
+  notices, and licensing metadata stay tracked in git.
 - Resolve models from the manifest resource tree in dev and from Tauri's
   `resource_dir()` in production. Keep a model-profile abstraction (relative
   detector, recognizer, and charset paths under `resources/ocr`) so future
@@ -80,8 +80,9 @@ Latin-script languages including Finnish.
     explicitly; `pnpm check:rust` provisions automatically before
     fmt/clippy/test.
 - **Licensing:** `ocr-rs`, MNN, and the PaddleOCR models/charsets are
-  Apache-2.0. Attribution and the Apache-2.0 text live under
-  `apps/fanyi/src-tauri/resources/ocr/`, with model checksums in
+  Apache-2.0. Consolidated attribution and the Apache-2.0 text live in
+  `apps/fanyi/src-tauri/resources/ocr/THIRD-PARTY-NOTICES.md` and
+  `LICENSE-APACHE-2.0.txt`, with model checksums in
   `resources/ocr/v6-small/`.
 
 ## Consequences
@@ -100,8 +101,9 @@ Latin-script languages including Finnish.
   `libclang-dev`; Windows Rust CI runs the same provisioning script.
 - Model payloads in `apps/fanyi/src-tauri/resources/ocr/v6-small/` are
   downloaded at provision time from a pinned commit with pinned SHA-256 values;
-  checksums, README, attribution, and license remain tracked. Tauri's resource
-  inclusion stays wired through `bundle.resources` and is verified in S2-9.
+  checksums, README, notices, and license remain tracked. Tauri's
+  `bundle.resources` maps only the runtime model files plus the notices and
+  license (not the README/SHA256SUMS); packaging is verified in S2-9.
 - Future language packs add recognizer/charset assets and a profile entry
   without changing the service/command API; accuracy on real Fanyi UI captures
   should still be checked as the corpus grows.

@@ -63,8 +63,9 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   config and preload intact until cutover.
 - OCR in Tauri is native and in-process (`services/ocr.rs`, `ocr-rs` 2.4.1 +
   static MNN, PP-OCRv6 small models provisioned into
-  `src-tauri/resources/ocr/v6-small` with tracked checksums/attribution and
-  gitignored model payloads).
+  `src-tauri/resources/ocr/v6-small` with tracked checksums and
+  `ocr/THIRD-PARTY-NOTICES.md` + license, gitignored model payloads, and only
+  runtime model/notice files bundled).
   There is no OCR sidecar, `tauri-plugin-shell`, `externalBin`, temp PNG,
   process-tree kill, or idle shutdown. Dev reads models from the manifest
   `resources` directory; production reads them from `resource_dir()` under

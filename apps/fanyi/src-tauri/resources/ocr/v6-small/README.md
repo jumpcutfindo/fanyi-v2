@@ -1,7 +1,9 @@
 # PP-OCRv6 small runtime models
 
-Bundled OCR assets for the native Tauri OCR service (see
-[ADR 0005](../../../../../../docs/adr/0005-native-ocr.md)).
+Provisioned OCR assets bundled with the native Tauri OCR service (see
+[ADR 0005](../../../../../../docs/adr/0005-native-ocr.md)). Attribution and
+license notices are in
+[`../THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md).
 
 | File                      | Purpose                            | SHA-256                                                            |
 | ------------------------- | ---------------------------------- | ------------------------------------------------------------------ |
@@ -27,13 +29,3 @@ Japanese, and 46 Latin-script languages including Finnish. Future
 script-specific language packs (Korean, Cyrillic, Arabic, Devanagari, Thai,
 Greek, etc.) should add a profile directory here with a PP-OCRv5 recognizer and
 charset and reuse the shared detector.
-
-## Attribution and license
-
-- PaddleOCR models and charsets: Apache-2.0,
-  <https://github.com/PaddlePaddle/PaddleOCR>.
-- MNN-converted model assets: Apache-2.0,
-  <https://github.com/zibo-chen/rust-paddle-ocr>.
-
-The Apache License 2.0 text is in
-[`../LICENSE-APACHE-2.0.txt`](../LICENSE-APACHE-2.0.txt).

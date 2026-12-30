@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
  *  - libclang shared library for bindgen (pinned PyPI wheel on Windows, system
  *    package on Linux/macOS)
  *  - PP-OCRv6 small model files into the Tauri resources tree (gitignored;
- *    checksums and attribution metadata stay tracked)
+ *    checksums and third-party notice metadata stay tracked)
  *
  * Native build inputs land under the gitignored
  * apps/fanyi/src-tauri/.rust-deps tree where the repo-root .cargo/config.toml

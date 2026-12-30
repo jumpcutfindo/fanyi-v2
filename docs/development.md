@@ -52,10 +52,11 @@ Run `pnpm setup:rust` after changing `scripts/provision-rust.mjs`, or just
 `LIBCLANG_PATH` at the cache.
 
 OCR models are provisioned into `apps/fanyi/src-tauri/resources/ocr/v6-small/`
-(PP-OCRv6 small detection, recognition, and charset; checksums, attribution,
-and Apache-2.0 license metadata stay tracked there; the downloaded payloads
-are gitignored). Dev reads them from that manifest path; production resolves
-them from Tauri's resource directory.
+(PP-OCRv6 small detection, recognition, and charset; the downloaded payloads
+are gitignored while `README.md` and `SHA256SUMS` stay tracked). Dev reads them
+from that manifest path; production resolves them from Tauri's resource
+directory, which bundles only the model files plus `../THIRD-PARTY-NOTICES.md`
+and `../LICENSE-APACHE-2.0.txt`.
 
 ## Main commands
 
