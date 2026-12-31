@@ -5,9 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTauriApi, installTauriApi, isTauriRuntime } from './tauri-api';
 
 import {
+  CreateDictionaryEntryPayload,
+  CreateDictionaryPayload,
   DictionaryEntry,
   DictionaryMinimal,
   DictionarySearchOptions,
+  UpdateDictionaryPayload,
 } from '@shared/types/dictionary';
 import { OcrResponse } from '@shared/types/ocr';
 import {
@@ -47,6 +50,28 @@ const buildPreset = (
   ...overrides,
 });
 
+const buildDictionary = (
+  overrides: Partial<DictionaryMinimal> = {}
+): DictionaryMinimal => ({
+  id: 'local-favorites',
+  type: 'custom',
+  name: 'My Words',
+  createdOn: new Date('2026-01-01T00:00:00.000Z'),
+  modifiedOn: new Date('2026-01-02T00:00:00.000Z'),
+  wordCount: 2,
+  ...overrides,
+});
+
+const buildDictionaryEntryPayload = (
+  overrides: Partial<CreateDictionaryEntryPayload> = {}
+): CreateDictionaryEntryPayload => ({
+  simplified: '你好世界',
+  traditional: '你好世界',
+  pinyin: 'ni3 hao3 shi4 jie4',
+  definitions: ['hello world', 'greeting'],
+  ...overrides,
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
 });
@@ -75,14 +100,6 @@ describe('Tauri API facade', () => {
     installTauriApi();
 
     expect(window.api).not.toBe(electronApi);
-  });
-
-  it('rejects local dictionary CRUD methods that are not ported yet', async () => {
-    const api = createTauriApi();
-
-    await expect(api.createDictionary({ name: 'Custom' })).rejects.toThrow(
-      'not ported to Tauri yet'
-    );
   });
 
   it('When looking up a dictionary word, then it invokes get_dictionary_entry_of_word', async () => {
@@ -170,6 +187,108 @@ describe('Tauri API facade', () => {
 
     await expect(api.getDictionaries()).resolves.toEqual(expected);
     expect(invoke).toHaveBeenCalledWith('get_dictionaries');
+  });
+
+  it('When creating a dictionary, then it invokes create_dictionary and revives dates', async () => {
+    const api = createTauriApi();
+    const payload: CreateDictionaryPayload = {
+      name: 'Travel Words',
+      url: 'https://example.com/travel',
+    };
+    const expected = buildDictionary({
+      name: payload.name,
+      wordCount: 0,
+    });
+    vi.mocked(invoke).mockResolvedValueOnce({
+      ...expected,
+      createdOn: expected.createdOn.toISOString(),
+      modifiedOn: expected.modifiedOn.toISOString(),
+    });
+
+    const result = await api.createDictionary(payload);
+
+    expect(invoke).toHaveBeenCalledWith('create_dictionary', {
+      dictionary: payload,
+    });
+    expect(result).toEqual(expected);
+  });
+
+  it('When updating a dictionary, then it invokes update_dictionary and revives dates', async () => {
+    const api = createTauriApi();
+    const payload: UpdateDictionaryPayload = {
+      id: 'local-favorites',
+      name: 'Updated Words',
+      url: 'https://example.com/updated',
+    };
+    const expected = buildDictionary({ name: payload.name });
+    vi.mocked(invoke).mockResolvedValueOnce({
+      ...expected,
+      createdOn: expected.createdOn.toISOString(),
+      modifiedOn: expected.modifiedOn.toISOString(),
+    });
+
+    const result = await api.updateDictionary(payload);
+
+    expect(invoke).toHaveBeenCalledWith('update_dictionary', {
+      dictionary: payload,
+    });
+    expect(result).toEqual(expected);
+  });
+
+  it('When deleting a dictionary, then it invokes delete_dictionary with the id', async () => {
+    const api = createTauriApi();
+    const id = buildDictionary().id;
+
+    await api.deleteDictionary(id);
+
+    expect(invoke).toHaveBeenCalledWith('delete_dictionary', { id });
+  });
+
+  it('When creating a dictionary entry, then it invokes create_dictionary_entry with camelCase args', async () => {
+    const api = createTauriApi();
+    const dictionaryId = buildDictionary().id;
+    const entry = buildDictionaryEntryPayload();
+    const result = { status: 'success' as const };
+    vi.mocked(invoke).mockResolvedValueOnce(result);
+
+    await expect(
+      api.createDictionaryEntry(dictionaryId, entry)
+    ).resolves.toEqual(result);
+    expect(invoke).toHaveBeenCalledWith('create_dictionary_entry', {
+      dictionaryId,
+      entry,
+    });
+  });
+
+  it('When updating a dictionary entry, then it invokes update_dictionary_entry with camelCase args', async () => {
+    const api = createTauriApi();
+    const dictionaryId = buildDictionary().id;
+    const entryId = 'entry-1';
+    const payload = buildDictionaryEntryPayload({ simplified: '世界你好' });
+    const result = { status: 'duplicate' as const };
+    vi.mocked(invoke).mockResolvedValueOnce(result);
+
+    await expect(
+      api.updateDictionaryEntry(dictionaryId, entryId, payload)
+    ).resolves.toEqual(result);
+    expect(invoke).toHaveBeenCalledWith('update_dictionary_entry', {
+      dictionaryId,
+      entryId,
+      payload,
+    });
+  });
+
+  it('When deleting a dictionary entry, then it invokes delete_dictionary_entry with camelCase args', async () => {
+    const api = createTauriApi();
+    const dictionaryId = buildDictionary().id;
+    const entryId = 'entry-1';
+
+    await api.deleteDictionaryEntry(dictionaryId, entryId);
+
+    expect(invoke).toHaveBeenCalledWith('delete_dictionary_entry', {
+      dictionaryId,
+      entryId,
+    });
   });
 
   it('opens external links through the Tauri command', async () => {

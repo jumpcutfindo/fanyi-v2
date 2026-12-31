@@ -1,7 +1,16 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
-import { DictionaryEntry, DictionaryMinimal } from '@shared/types/dictionary';
+import {
+  CreateDictionaryEntryPayload,
+  CreateDictionaryEntryResult,
+  CreateDictionaryPayload,
+  DictionaryEntry,
+  DictionaryMinimal,
+  UpdateDictionaryEntryPayload,
+  UpdateDictionaryEntryResult,
+  UpdateDictionaryPayload,
+} from '@shared/types/dictionary';
 import { OcrResponse, OcrStatus } from '@shared/types/ocr';
 import { UserPreferences } from '@shared/types/preferences';
 import {
@@ -26,8 +35,14 @@ type SerializedDictionaryMinimal = Omit<
   modifiedOn: string;
 };
 
-function notPorted<T>(method: string): Promise<T> {
-  return Promise.reject(new Error(`${method} is not ported to Tauri yet`));
+function reviveDictionaryMinimal(
+  dictionary: SerializedDictionaryMinimal
+): DictionaryMinimal {
+  return {
+    ...dictionary,
+    createdOn: new Date(dictionary.createdOn),
+    modifiedOn: new Date(dictionary.modifiedOn),
+  };
 }
 
 function subscribeToEvent<T>(
@@ -105,26 +120,49 @@ export function createTauriApi(): Window['api'] {
 
     getDictionaryEntryOfWord: (word) =>
       invoke<DictionaryEntry | null>('get_dictionary_entry_of_word', { word }),
-    createDictionaryEntry: () => notPorted('createDictionaryEntry'),
-    deleteDictionaryEntry: () => notPorted('deleteDictionaryEntry'),
-    updateDictionaryEntry: () => notPorted('updateDictionaryEntry'),
+    createDictionaryEntry: (
+      dictionaryId: string,
+      entry: CreateDictionaryEntryPayload
+    ) =>
+      invoke<CreateDictionaryEntryResult>('create_dictionary_entry', {
+        dictionaryId,
+        entry,
+      }),
+    deleteDictionaryEntry: (dictionaryId: string, entryId: string) =>
+      invoke<void>('delete_dictionary_entry', { dictionaryId, entryId }),
+    updateDictionaryEntry: (
+      dictionaryId: string,
+      entryId: string,
+      payload: UpdateDictionaryEntryPayload
+    ) =>
+      invoke<UpdateDictionaryEntryResult>('update_dictionary_entry', {
+        dictionaryId,
+        entryId,
+        payload,
+      }),
     getDictionaries: async () => {
       const dictionaries =
         await invoke<SerializedDictionaryMinimal[]>('get_dictionaries');
-      return dictionaries.map((dictionary) => ({
-        ...dictionary,
-        createdOn: new Date(dictionary.createdOn),
-        modifiedOn: new Date(dictionary.modifiedOn),
-      }));
+      return dictionaries.map(reviveDictionaryMinimal);
     },
     searchDictionaries: (queryString, options) =>
       invoke<DictionaryEntry[]>('search_dictionaries', {
         queryString,
         options,
       }),
-    createDictionary: () => notPorted('createDictionary'),
-    deleteDictionary: () => notPorted('deleteDictionary'),
-    updateDictionary: () => notPorted('updateDictionary'),
+    createDictionary: async (dictionary: CreateDictionaryPayload) =>
+      reviveDictionaryMinimal(
+        await invoke<SerializedDictionaryMinimal>('create_dictionary', {
+          dictionary,
+        })
+      ),
+    deleteDictionary: (id: string) => invoke<void>('delete_dictionary', { id }),
+    updateDictionary: async (dictionary: UpdateDictionaryPayload) =>
+      reviveDictionaryMinimal(
+        await invoke<SerializedDictionaryMinimal>('update_dictionary', {
+          dictionary,
+        })
+      ),
 
     openExternalLink: (url) => invoke<void>('open_external_link', { url }),
   };

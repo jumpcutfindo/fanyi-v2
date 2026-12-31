@@ -49,7 +49,7 @@ pub(super) fn normalize_for_search(value: &str) -> String {
 
 /// Returns matching document indices ordered by descending match score, with
 /// ties kept in original document order.
-pub(super) fn search_documents(query: &str, documents: &[SearchDocument]) -> Vec<usize> {
+pub(super) fn search_documents<S: AsRef<str> + Sync>(query: &str, documents: &[S]) -> Vec<usize> {
     let normalized = normalize_for_search(query);
     let query = normalized.trim();
     if query.is_empty() || documents.is_empty() {

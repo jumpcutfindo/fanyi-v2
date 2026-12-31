@@ -1,23 +1,21 @@
 # ADR 0003: Dictionary engine in Rust
 
-Status: Accepted; read-only CEDICT core implemented in S2-7. Local dictionary
-CRUD and OCR dictionary integration remain for S2-8.
+Status: Accepted; implemented in S2-7 (CEDICT core and search) and S2-8 (local
+dictionaries, CRUD, and OCR dictionary integration).
 
 ## Context
 
 The Tauri host owns dictionary data and search in Rust so the webview does not
 hold or index the ~10 MB CEDICT corpus and the application keeps a single
-runtime. Dictionary data includes CEDICT entries, processed definitions with
-links, pinyin conversion, lookup, and fuzzy search. Local dictionaries will
-live as per-dictionary JSON files under `<app_data_dir>/dictionaries`.
+runtime. Dictionary data includes CEDICT entries, local dictionaries, processed
+definitions with links, pinyin conversion, lookup, fuzzy search, and
+dictionary-aware Chinese segmentation for OCR. Local dictionaries live as
+per-dictionary JSON files under `<app_data_dir>/dictionaries`.
 
 ## Decision
 
 Keep the dictionary engine in `src-tauri/src/services/dictionary/`
-(`mod.rs`, `pinyin.rs`, `search.rs`). Split it into a read-only CEDICT core
-(S2-7: default CEDICT loading, search, expected-result fixtures) and a later
-CRUD slice (S2-8: local dictionaries, entry CRUD, and OCR dictionary/tokenizer
-integration).
+(`mod.rs`, `local.rs`, `pinyin.rs`, `search.rs`, `tokenizer.rs`).
 
 - Parse `cedict_ts.u8` lines (`traditional simplified [pinyin] /definitions/`),
   skipping malformed lines, comments, and `variant of` entries in the lookup
@@ -33,13 +31,53 @@ integration).
   original order. Support empty queries, `all`/`specific` dictionary scope,
   and offset/limit pagination.
 - Load lazily and in the background on a blocking task; stay thread-safe and
-  never block Tauri startup. Return clear errors for missing or corrupt files.
-  Dev reads `../public/cedict_ts.u8` relative to the crate manifest;
+  never block Tauri startup. Return clear errors for missing or corrupt CEDICT
+  files. Dev reads `../public/cedict_ts.u8` relative to the crate manifest;
   production reads `resource_dir()/cedict_ts.u8`, bundled through
   `tauri.conf.json`.
-- Expose `get_dictionaries`, `search_dictionaries`, and
-  `get_dictionary_entry_of_word`. Dates cross the command boundary as ISO
-  strings and the renderer facade revives them to `Date`.
+- Store local dictionaries as `<app_data_dir>/dictionaries/<id>.json` (dev uses
+  the isolated `fanyi-dev` directory). Each file is camelCase JSON with `id`,
+  `name`, `rawEntries` (entries with `id`, `simplified`, `traditional`,
+  `pinyin`, and slash-delimited `definitions`), optional `url`, and RFC 3339
+  `createdOn`/`modifiedOn` timestamps. Create the directory when missing, skip
+  invalid or corrupt files with a clear log message naming the file, reject
+  duplicate ids, and never fail app startup because of one bad local file.
+  Validate ISO dates with `time` and generate ids/timestamps with `uuid` and
+  `time`.
+- Process local entries through the same pipeline as CEDICT: lowercase and
+  convert numeric pinyin, convert bracketed definition pinyin, split
+  definitions, compute links, skip `variant of` rows from the lookup word map,
+  merge duplicate simplified entries, and tag definitions with the local
+  dictionary name and `custom` type.
+- Expose `get_dictionaries`, `search_dictionaries`,
+  `get_dictionary_entry_of_word`, `create_dictionary`, `update_dictionary`,
+  `delete_dictionary`, `create_dictionary_entry`, `update_dictionary_entry`,
+  and `delete_dictionary_entry`. Dates cross the command boundary as ISO
+  strings and the renderer facade revives them to `Date`, including create and
+  update responses. Dictionary payloads validate non-empty names and safe ids;
+  entry payloads validate required words/pinyin and at least one definition,
+  returning `success`, `duplicate`, or `error` statuses where the renderer
+  expects entry mutation results. Persist mutations as pretty JSON to
+  `<dictionaries_dir>/<id>.json` and update `modifiedOn`.
+- Keep dictionary state as a thread-safe snapshot swapped under a serialized
+  async gate after blocking file and index work. `get_dictionaries` returns
+  default plus local dictionaries with current word counts; search and lookup
+  operate across default and local dictionaries, merging definitions in
+  default-then-local order, falling back to individual characters when a word
+  is absent, and applying `space: "specific"` to the default id or a matching
+  local id (unknown ids return `[]`). Local changes update search indexes and
+  the tokenizer before the command returns.
+- Segment OCR text with `jieba-rs` 0.12.1 (MIT, default-dict feature). Build
+  the tokenizer lazily in a blocking task from the embedded jieba dictionary
+  plus every dictionary headword (traditional and simplified, default and
+  local) with a frequency boost so dictionary words win over conflicting
+  embedded multi-character entries. Added local words call `add_word`
+  incrementally; removals make the next segmentation rebuild. In
+  `perform_ocr_with_screenshot`, concatenate recognized item texts, store the
+  segmented tokens in `ocrResult.segmented_text`, and fill strongly typed
+  `translations: Vec<DictionaryEntry>` from dictionary lookup across default
+  and local dictionaries. There is no Python OCR process or `entry_change`
+  IPC in the Tauri flow.
 
 ## Consequences
 
@@ -56,8 +94,17 @@ integration).
 - Missing or empty CEDICT files are explicit errors. Diacritic stripping uses
   Unicode NFD combining marks, which is equivalent for CEDICT pinyin and
   Latin text.
-- Local dictionaries remain JSON files under `<app_data_dir>/dictionaries`.
-  Dictionary changes update OCR directly in Rust when the dictionary and OCR
-  paths are integrated in S2-8.
+- Local dictionary files remain compatible with the existing camelCase JSON
+  format; loaded raw entries are preserved and reprocessed on each change.
+  Corrupt files are skipped individually, so valid dictionaries and the
+  default CEDICT still load.
+- Dictionary mutations update in-memory indexes and persistence together:
+  failed file writes leave the previous snapshot in place. Entry create/update
+  report duplicate or invalid/missing cases through their result status;
+  dictionary update/delete and entry delete return command errors when the
+  target id does not exist.
+- Tokenizer construction is lazy and runs off the Tauri runtime. Dictionary
+  headwords are preferred over conflicting embedded jieba phrases; removing a
+  word rebuilds the tokenizer on the next OCR segmentation.
 - A single process owns dictionary data and search; no separate runtime is
   needed and the CEDICT corpus and derived maps stay out of the webview.

@@ -53,7 +53,11 @@ Run `pnpm setup:rust` after changing `scripts/provision-rust.mjs`, or just
 
 The dictionary core reads the tracked `apps/fanyi/public/cedict_ts.u8` in dev;
 production bundles it as `resource_dir()/cedict_ts.u8` via
-`src-tauri/tauri.conf.json`.
+`src-tauri/tauri.conf.json`. Local dictionaries are JSON files under
+`<app_data_dir>/dictionaries/<id>.json` (dev uses the isolated `fanyi-dev`
+directory). OCR segmentation uses `jieba-rs` 0.12.1 (default-dict feature)
+with a tokenizer built lazily in a blocking task from the embedded jieba
+dictionary plus the default and local dictionary headwords.
 
 OCR models are provisioned into `apps/fanyi/src-tauri/resources/ocr/v6-small/`
 (PP-OCRv6 small detection, recognition, and charset; the downloaded payloads
