@@ -73,6 +73,9 @@ Keep the dictionary engine in `src-tauri/src/services/dictionary/`
   local) with a frequency boost so dictionary words win over conflicting
   embedded multi-character entries. Added local words call `add_word`
   incrementally; removals make the next segmentation rebuild.
+  `pinyin_pro`, `frizbee`, and `jieba-rs` are MIT-licensed; attribution and
+  license texts ship in `resources/THIRD-PARTY-NOTICES.md` and
+  `resources/licenses/`.
   `services/translator.rs` composes the OCR and dictionary services without
   coupling them: its `TranslatorService` and `perform_ocr_with_screenshot`
   command concatenate recognized item texts, store the segmented tokens in

@@ -3,7 +3,7 @@
 Provisioned OCR assets bundled with the native Tauri OCR service (see
 [ADR 0005](../../../../../../docs/adr/0005-native-ocr.md)). Attribution and
 license notices are in
-[`../THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md).
+[`../../THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md).
 
 | File                      | Purpose                            | SHA-256                                                            |
 | ------------------------- | ---------------------------------- | ------------------------------------------------------------------ |

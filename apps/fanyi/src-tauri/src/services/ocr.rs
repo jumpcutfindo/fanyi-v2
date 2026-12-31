@@ -919,4 +919,21 @@ mod tests {
         // Assert
         assert!(error.starts_with("failed to decode OCR screenshot PNG"));
     }
+
+    #[test]
+    fn when_resolving_v6_small_profile_then_paths_match_packaged_layout() {
+        // Arrange
+        let resources = Path::new("resources");
+        let expected = (
+            resources.join("ocr/v6-small/PP-OCRv6_small_det.mnn"),
+            resources.join("ocr/v6-small/PP-OCRv6_small_rec.mnn"),
+            resources.join("ocr/v6-small/ppocr_keys_v6_small.txt"),
+        );
+
+        // Act
+        let paths = PP_OCR_V6_SMALL.resolve(resources);
+
+        // Assert
+        assert_eq!((paths.detector, paths.recognizer, paths.charset), expected);
+    }
 }
