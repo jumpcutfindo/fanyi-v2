@@ -1323,6 +1323,7 @@ dependencies = [
 name = "fanyi"
 version = "2.0.1"
 dependencies = [
+ "frizbee",
  "image",
  "ocr-rs",
  "pinyin_pro",
@@ -1449,6 +1450,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "frizbee"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19435f276a44d90570cb403d22fbe4b20c80eabc134f718d6ec0ae888eb47edc"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

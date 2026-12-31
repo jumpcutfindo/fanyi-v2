@@ -78,9 +78,9 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   lazy, thread-safe, background-started load from `../public/cedict_ts.u8` in
   dev or `resource_dir()/cedict_ts.u8` in production (bundled via
   `tauri.conf.json`); missing/corrupt files return clear errors. Pinyin
-  conversion uses `pinyin_pro` 3.29.4 and search uses Bitap fuzzy matching over
-  traditional, simplified, pinyin, and definition fields, covered by
-  expected-result fixtures; behavior is recorded in
+  conversion uses `pinyin_pro` 3.29.4 and search uses `frizbee` Smith-Waterman
+  fuzzy matching over normalized traditional, simplified, pinyin, and
+  definition fields, covered by expected-result fixtures; behavior is recorded in
   [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md)
   (`space: "specific"` with `dictionaryId: "default"` searches the default
   dictionary, and numeric pinyin queries such as `ni3 hao3` do not match

@@ -24,11 +24,14 @@ integration).
   word map while keeping raw rows searchable. Split definitions on `/`, link
   CJK runs with UTF-16 offsets, and convert numeric pinyin in entries and
   bracketed definition tokens with `pinyin_pro` 3.29.4 (`NumToSymbol`).
-- Search with Bitap fuzzy matching over traditional, simplified, pinyin, and
-  definition fields (threshold 0.2, expected location 0, distance 600,
-  case/diacritic-insensitive normalization, field-length norm, stable score
-  order). Support empty queries, `all`/`specific` dictionary scope, and
-  offset/limit pagination.
+- Search with `frizbee` 0.13.0 Smith-Waterman fuzzy matching over a normalized
+  haystack per entry (traditional, simplified, pinyin, definitions), using
+  case/diacritic-insensitive normalization, up to one typo per four query
+  characters (capped at two), and a minimum-score filter that requires the
+  query's per-character match score minus one mismatch penalty per allowed
+  typo. Matching runs in parallel; results sort by descending score then
+  original order. Support empty queries, `all`/`specific` dictionary scope,
+  and offset/limit pagination.
 - Load lazily and in the background on a blocking task; stay thread-safe and
   never block Tauri startup. Return clear errors for missing or corrupt files.
   Dev reads `../public/cedict_ts.u8` relative to the crate manifest;
@@ -47,7 +50,9 @@ integration).
 - Numeric pinyin queries such as `ni3 hao3` do not match converted pinyin;
   queries use tone marks or plain letters. `space: "specific"` with
   `dictionaryId: "default"` searches the default dictionary; unknown ids
-  return `[]`, and a missing id falls back to the default.
+  return `[]`, and a missing id falls back to the default. Fuzzy matching is
+  subsequence-based, so short queries can also match sequences inside long
+  definitions; the minimum-score filter keeps result sets bounded.
 - Missing or empty CEDICT files are explicit errors. Diacritic stripping uses
   Unicode NFD combining marks, which is equivalent for CEDICT pinyin and
   Latin text.
