@@ -11,9 +11,9 @@
       "results": [
         {
           "definitionCount": 1,
-          "pinyin": "bā bā",
-          "simplified": "88",
-          "traditional": "88"
+          "pinyin": "pā",
+          "simplified": "%",
+          "traditional": "%"
         },
         {
           "definitionCount": 1,
@@ -29,33 +29,15 @@
         },
         {
           "definitionCount": 1,
-          "pinyin": "yāo èr líng",
-          "simplified": "120",
-          "traditional": "120"
-        },
-        {
-          "definitionCount": 1,
-          "pinyin": "sì èr yī",
-          "simplified": "421",
-          "traditional": "421"
-        },
-        {
-          "definitionCount": 1,
-          "pinyin": "jiǔ jiǔ liù",
-          "simplified": "996",
-          "traditional": "996"
-        },
-        {
-          "definitionCount": 1,
-          "pinyin": "pā",
-          "simplified": "%",
-          "traditional": "%"
-        },
-        {
-          "definitionCount": 1,
           "pinyin": "shí yī qū",
           "simplified": "11区",
           "traditional": "11區"
+        },
+        {
+          "definitionCount": 1,
+          "pinyin": "yāo èr líng",
+          "simplified": "120",
+          "traditional": "120"
         },
         {
           "definitionCount": 1,
@@ -68,6 +50,24 @@
           "pinyin": "èr shí yī sān tǐ zōng hé zhèng",
           "simplified": "21三体综合症",
           "traditional": "21三體綜合症"
+        },
+        {
+          "definitionCount": 2,
+          "pinyin": "sān c",
+          "simplified": "3C",
+          "traditional": "3C"
+        },
+        {
+          "definitionCount": 1,
+          "pinyin": "sān d dǎ yìn",
+          "simplified": "3D打印",
+          "traditional": "3D打印"
+        },
+        {
+          "definitionCount": 1,
+          "pinyin": "sān p",
+          "simplified": "3P",
+          "traditional": "3P"
         }
       ]
     },

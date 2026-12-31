@@ -28,6 +28,7 @@ tokio = { version = "1", features = ["rt", "sync", "time"] }
 unicode-normalization = "0.1"
 pinyin_pro = "=3.29.4"
 frizbee = "=0.13.0"
+time = { version = "0.3.55", features = ["formatting"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

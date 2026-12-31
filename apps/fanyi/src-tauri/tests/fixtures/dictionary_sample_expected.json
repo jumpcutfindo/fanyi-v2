@@ -12,32 +12,6 @@
         {
           "definitions": [
             {
-              "definition": "(Internet slang) bye-bye",
-              "dictionaryType": "system",
-              "links": [],
-              "sourceDictionaryName": "Default (CEDICT)"
-            }
-          ],
-          "pinyin": "bā bā",
-          "simplified": "88",
-          "traditional": "88"
-        },
-        {
-          "definitions": [
-            {
-              "definition": "emergency number",
-              "dictionaryType": "system",
-              "links": [],
-              "sourceDictionaryName": "Default (CEDICT)"
-            }
-          ],
-          "pinyin": "yāo yāo jiǔ",
-          "simplified": "119",
-          "traditional": "119"
-        },
-        {
-          "definitions": [
-            {
               "definition": "you (informal, as opposed to courteous 您[ní])",
               "dictionaryType": "system",
               "links": [
@@ -232,6 +206,56 @@
           "pinyin": "jì suàn jī",
           "simplified": "计算机",
           "traditional": "計算機"
+        },
+        {
+          "definitions": [
+            {
+              "definition": "success",
+              "dictionaryType": "system",
+              "links": [],
+              "sourceDictionaryName": "Default (CEDICT)"
+            },
+            {
+              "definition": "to succeed",
+              "dictionaryType": "system",
+              "links": [],
+              "sourceDictionaryName": "Default (CEDICT)"
+            },
+            {
+              "definition": "successful",
+              "dictionaryType": "system",
+              "links": [],
+              "sourceDictionaryName": "Default (CEDICT)"
+            }
+          ],
+          "pinyin": "chéng gōng",
+          "simplified": "成功",
+          "traditional": "成功"
+        },
+        {
+          "definitions": [
+            {
+              "definition": "to test",
+              "dictionaryType": "system",
+              "links": [],
+              "sourceDictionaryName": "Default (CEDICT)"
+            },
+            {
+              "definition": "test",
+              "dictionaryType": "system",
+              "links": [],
+              "sourceDictionaryName": "Default (CEDICT)"
+            },
+            {
+              "definition": "measurement",
+              "dictionaryType": "system",
+              "links": [],
+              "sourceDictionaryName": "Default (CEDICT)"
+            }
+          ],
+          "pinyin": "cè shì",
+          "simplified": "测试",
+          "traditional": "测试"
         }
       ]
     },
@@ -244,55 +268,6 @@
       },
       "query": "",
       "results": [
-        {
-          "definitions": [
-            {
-              "definition": "you (informal, as opposed to courteous 您[ní])",
-              "dictionaryType": "system",
-              "links": [
-                {
-                  "start": 39,
-                  "word": "您"
-                }
-              ],
-              "sourceDictionaryName": "Default (CEDICT)"
-            },
-            {
-              "definition": "second person",
-              "dictionaryType": "system",
-              "links": [],
-              "sourceDictionaryName": "Default (CEDICT)"
-            }
-          ],
-          "pinyin": "nǐ",
-          "simplified": "你",
-          "traditional": "你"
-        },
-        {
-          "definitions": [
-            {
-              "definition": "good",
-              "dictionaryType": "system",
-              "links": [],
-              "sourceDictionaryName": "Default (CEDICT)"
-            },
-            {
-              "definition": "well",
-              "dictionaryType": "system",
-              "links": [],
-              "sourceDictionaryName": "Default (CEDICT)"
-            },
-            {
-              "definition": "fine",
-              "dictionaryType": "system",
-              "links": [],
-              "sourceDictionaryName": "Default (CEDICT)"
-            }
-          ],
-          "pinyin": "hǎo",
-          "simplified": "好",
-          "traditional": "好"
-        },
         {
           "definitions": [
             {
@@ -311,6 +286,43 @@
           "pinyin": "nǐ hǎo",
           "simplified": "你好",
           "traditional": "你好"
+        },
+        {
+          "definitions": [
+            {
+              "definition": "hello (polite)",
+              "dictionaryType": "system",
+              "links": [],
+              "sourceDictionaryName": "Default (CEDICT)"
+            },
+            {
+              "definition": "you (courteous, as opposed to informal 你[nǐ])",
+              "dictionaryType": "system",
+              "links": [
+                {
+                  "start": 39,
+                  "word": "你"
+                }
+              ],
+              "sourceDictionaryName": "Default (CEDICT)"
+            }
+          ],
+          "pinyin": "nín hǎo",
+          "simplified": "您好",
+          "traditional": "您好"
+        },
+        {
+          "definitions": [
+            {
+              "definition": "world",
+              "dictionaryType": "system",
+              "links": [],
+              "sourceDictionaryName": "Default (CEDICT)"
+            }
+          ],
+          "pinyin": "shì jiè",
+          "simplified": "世界",
+          "traditional": "世界"
         }
       ]
     },
@@ -1076,28 +1088,50 @@
         {
           "definitions": [
             {
-              "definition": "(Internet slang) bye-bye",
+              "definition": "you (informal, as opposed to courteous 您[ní])",
+              "dictionaryType": "system",
+              "links": [
+                {
+                  "start": 39,
+                  "word": "您"
+                }
+              ],
+              "sourceDictionaryName": "Default (CEDICT)"
+            },
+            {
+              "definition": "second person",
               "dictionaryType": "system",
               "links": [],
               "sourceDictionaryName": "Default (CEDICT)"
             }
           ],
-          "pinyin": "bā bā",
-          "simplified": "88",
-          "traditional": "88"
+          "pinyin": "nǐ",
+          "simplified": "你",
+          "traditional": "你"
         },
         {
           "definitions": [
             {
-              "definition": "emergency number",
+              "definition": "hello (polite)",
               "dictionaryType": "system",
               "links": [],
               "sourceDictionaryName": "Default (CEDICT)"
+            },
+            {
+              "definition": "you (courteous, as opposed to informal 你[nǐ])",
+              "dictionaryType": "system",
+              "links": [
+                {
+                  "start": 39,
+                  "word": "你"
+                }
+              ],
+              "sourceDictionaryName": "Default (CEDICT)"
             }
           ],
-          "pinyin": "yāo yāo jiǔ",
-          "simplified": "119",
-          "traditional": "119"
+          "pinyin": "nín hǎo",
+          "simplified": "您好",
+          "traditional": "您好"
         }
       ]
     }
