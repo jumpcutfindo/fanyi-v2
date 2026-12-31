@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 
 use crate::services::presets::CustomScreenshotPreset;
-use crate::services::screenshot::capture_preset;
+use crate::services::screenshot::capture_options;
 
 pub const TRIGGERED_SCREENSHOT_EVENT: &str = "trigger-screenshot-with-preset";
 const TOKEN_TTL: Duration = Duration::from_secs(60);
@@ -97,7 +97,7 @@ pub async fn trigger_preset(
     app: &AppHandle,
     preset: &CustomScreenshotPreset,
 ) -> Result<(), String> {
-    let png = capture_preset(preset).await?;
+    let png = capture_options(&preset.options).await?;
     let token = app.state::<TriggeredScreenshots>().insert(png);
     let payload = TriggerScreenshotPayload {
         preset_id: preset.id.clone(),

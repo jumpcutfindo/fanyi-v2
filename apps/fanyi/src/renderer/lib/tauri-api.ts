@@ -85,11 +85,13 @@ export function createTauriApi(): Window['api'] {
     getScreenshotPresets: () =>
       invoke<CustomScreenshotPreset[]>('get_screenshot_presets'),
     getScreenshotWithPreset: (preset) =>
-      invoke<ArrayBuffer>('take_screenshot_with_preset', { preset }),
+      invoke<ArrayBuffer>('take_screenshot_with_options', {
+        options: preset.options,
+      }),
     getScreenshotSources: () =>
       invoke<ScreenshotSource[]>('get_screenshot_sources'),
     addScreenshotPreset: (preset) =>
-      invoke<void>('add_screenshot_preset', { preset }),
+      invoke<CustomScreenshotPreset>('add_screenshot_preset', { preset }),
     updateScreenshotPreset: (preset) =>
       invoke<void>('update_screenshot_preset', { preset }),
     deleteScreenshotPreset: (id) =>

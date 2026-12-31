@@ -372,8 +372,8 @@ describe('Tauri API facade', () => {
     vi.mocked(invoke).mockResolvedValueOnce(bytes);
 
     await expect(api.getScreenshotWithPreset(preset)).resolves.toBe(bytes);
-    expect(invoke).toHaveBeenCalledWith('take_screenshot_with_preset', {
-      preset,
+    expect(invoke).toHaveBeenCalledWith('take_screenshot_with_options', {
+      options: preset.options,
     });
   });
 
@@ -390,12 +390,13 @@ describe('Tauri API facade', () => {
     });
   });
 
-  it('When adding a screenshot preset, then it invokes add_screenshot_preset', async () => {
+  it('When adding a screenshot preset, then it returns the created preset from add_screenshot_preset', async () => {
     const api = createTauriApi();
     const preset = buildPresetPayload();
+    const created = { ...preset, id: 'created-preset-id' };
+    vi.mocked(invoke).mockResolvedValueOnce(created);
 
-    await api.addScreenshotPreset(preset);
-
+    await expect(api.addScreenshotPreset(preset)).resolves.toEqual(created);
     expect(invoke).toHaveBeenCalledWith('add_screenshot_preset', { preset });
   });
 

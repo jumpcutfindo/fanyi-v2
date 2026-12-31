@@ -115,7 +115,7 @@ pub fn run() {
             services::presets::update_screenshot_preset,
             services::presets::delete_screenshot_preset,
             services::screenshot::get_screenshot_sources,
-            services::screenshot::take_screenshot_with_preset,
+            services::screenshot::take_screenshot_with_options,
             services::keybinds::get_used_keybinds,
             services::keybinds::enable_keybinds,
             services::keybinds::disable_keybinds,

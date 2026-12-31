@@ -21,8 +21,13 @@ interface PreviewTabContentProps {
 export function PreviewTabContent({ tab }: PreviewTabContentProps) {
   const { activePreset: preset } = tab;
 
-  const { data: screenshot, isPending: isScreenshotPending } =
-    useGetScreenshotWithPreset(preset);
+  const {
+    data: screenshot,
+    isPending: isScreenshotPending,
+    isError: isScreenshotError,
+    error: screenshotError,
+    refetch: refetchScreenshot,
+  } = useGetScreenshotWithPreset(preset);
   const { data: ocrStatus } = useGetOcrStatusQuery();
 
   const sidebarState = useScreenshotStore((state) => state.sidebarState);
@@ -32,13 +37,19 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
 
   const showMetadataAndButtons = sidebarState.state !== 'editor';
   const isOcrStarting = ocrStatus === 'startup';
+  const screenshotErrorMessage =
+    typeof screenshotError === 'string'
+      ? screenshotError
+      : screenshotError instanceof Error
+        ? screenshotError.message
+        : 'The selected screen or window could not be captured.';
 
   // Requests made while OCR is warming up are allowed: `runOcr` waits for the
   // process and the Python side queues commands until `model_ready`. Only a
   // service that is actually unavailable/shutting down disables the action.
   const canRequestOcr =
     Boolean(screenshot) && (ocrStatus === 'available' || isOcrStarting);
-  const canEditPreset = Boolean(screenshot);
+  const canEditPreset = Boolean(preset);
 
   if (!preset) {
     return null;
@@ -46,17 +57,37 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
 
   return (
     <div className="relative flex h-full w-full flex-col items-center gap-8">
-      <div className="flex h-0 grow">
-        {!isScreenshotPending ? (
+      <div className="flex h-0 grow items-center justify-center">
+        {isScreenshotPending ? (
+          <Loader2Icon className="animate-spin" />
+        ) : isScreenshotError ? (
+          <div className="flex max-w-md flex-col items-center gap-3 p-8 text-center">
+            <span className="text-destructive font-medium">
+              Failed to capture screenshot.
+            </span>
+            <span className="text-muted-foreground text-sm">
+              {screenshotErrorMessage}
+            </span>
+            <Button
+              variant="secondary"
+              type="button"
+              onClick={() => void refetchScreenshot()}
+            >
+              Retry capture
+            </Button>
+            <span className="text-muted-foreground text-xs">
+              If the source moved or the display changed, edit the preset to
+              select the current screen or window.
+            </span>
+          </div>
+        ) : screenshot ? (
           <img
             src={screenshot}
             loading="lazy"
             decoding="async"
             className={cn('w-full bg-black/20 object-scale-down')}
           />
-        ) : (
-          <Loader2Icon className="animate-spin" />
-        )}
+        ) : null}
       </div>
       {showMetadataAndButtons ? (
         <div className="bg-muted absolute bottom-0 mb-16 flex flex-col gap-4 rounded-xl border p-4 shadow-lg">
