@@ -98,10 +98,16 @@ pub fn run() {
             get_system_os,
             open_external_link,
             services::ocr::get_ocr_status,
-            services::ocr::perform_ocr_with_screenshot,
+            services::translator::perform_ocr_with_screenshot,
             services::dictionary::get_dictionary_entry_of_word,
             services::dictionary::search_dictionaries,
             services::dictionary::get_dictionaries,
+            services::dictionary::create_dictionary,
+            services::dictionary::update_dictionary,
+            services::dictionary::delete_dictionary,
+            services::dictionary::create_dictionary_entry,
+            services::dictionary::update_dictionary_entry,
+            services::dictionary::delete_dictionary_entry,
             services::preferences::get_preferences,
             services::preferences::set_preference,
             services::presets::get_screenshot_presets,
@@ -130,17 +136,21 @@ pub fn run() {
                 Ok(service) => service,
                 Err(error) => exit_on_startup_error(error),
             };
-            app.manage(ocr_service);
-            app.state::<services::ocr::OcrService>()
-                .start_background_init();
+            ocr_service.start_background_init();
 
             let dictionary_service = match services::dictionary::create_service(app.handle()) {
                 Ok(service) => service,
                 Err(error) => exit_on_startup_error(error),
             };
+            dictionary_service.start_background_init();
+
+            let translator_service = services::translator::TranslatorService::new(
+                ocr_service.clone(),
+                dictionary_service.clone(),
+            );
+            app.manage(ocr_service);
             app.manage(dictionary_service);
-            app.state::<services::dictionary::DictionaryService>()
-                .start_background_init();
+            app.manage(translator_service);
 
             let preferences = {
                 let stores = app.state::<services::Stores>();

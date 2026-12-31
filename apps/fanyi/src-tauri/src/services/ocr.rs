@@ -10,7 +10,6 @@ use std::time::Duration;
 use image::ImageFormat;
 use ocr_rs::{OcrEngine as MnnEngine, OcrResult_};
 use serde::{Deserialize, Serialize};
-use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Notify;
 
@@ -40,14 +39,6 @@ pub struct OcrResultItem {
 pub struct OcrResult {
     pub results: Vec<OcrResultItem>,
     pub segmented_text: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OcrResponse {
-    pub ocr_result: OcrResult,
-    /// Dictionary translations are wired in S2-7/S2-8; empty for now.
-    pub translations: Vec<serde_json::Value>,
 }
 
 /// Model profile paths relative to the `resources/ocr` directory. A profile
@@ -496,29 +487,6 @@ pub fn get_ocr_status(service: State<'_, OcrService>) -> OcrStatus {
     service.status()
 }
 
-#[tauri::command]
-pub async fn perform_ocr_with_screenshot(
-    request: Request<'_>,
-    service: State<'_, OcrService>,
-) -> Result<OcrResponse, String> {
-    let png = match request.body() {
-        InvokeBody::Raw(bytes) => bytes.clone(),
-        _ => return Err("perform_ocr_with_screenshot expects a raw PNG body".to_string()),
-    };
-    if png.is_empty() {
-        return Err("perform_ocr_with_screenshot received an empty screenshot".to_string());
-    }
-
-    let ocr_result = service.recognize_png(png).await.map_err(|error| {
-        eprintln!("OCR request failed: {error}");
-        error
-    })?;
-    Ok(OcrResponse {
-        ocr_result,
-        translations: Vec::new(),
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -891,43 +859,6 @@ mod tests {
 
         // Assert
         assert_eq!(mapped.results, vec![expected]);
-    }
-
-    #[test]
-    fn when_serializing_an_ocr_response_then_json_matches_the_renderer_contract() {
-        // Arrange
-        let result = map_ocr_items([RawOcrItem {
-            text: "你好世界".to_string(),
-            confidence: 0.5,
-            rect_left: 0,
-            rect_top: 0,
-            rect_width: 100,
-            rect_height: 20,
-            points: Some([[0.0, 0.0], [100.0, 0.0], [100.0, 20.0], [0.0, 20.0]]),
-        }]);
-        let response = OcrResponse {
-            ocr_result: result,
-            translations: Vec::new(),
-        };
-
-        // Act
-        let json = serde_json::to_value(&response).expect("response should serialize");
-
-        // Assert
-        assert_eq!(
-            json,
-            serde_json::json!({
-                "ocrResult": {
-                    "results": [{
-                        "coordinates": [[0, 0], [100, 0], [100, 20], [0, 20]],
-                        "text": "你好世界",
-                        "confidence": 0.5
-                    }],
-                    "segmented_text": []
-                },
-                "translations": []
-            })
-        );
     }
 
     #[test]

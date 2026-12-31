@@ -1,9 +1,11 @@
-//! Read-only CEDICT dictionary core: CEDICT loading, pinyin conversion,
-//! definition links, entry lookup, and fuzzy search. Local dictionaries and
-//! OCR integration belong to S2-8.
+//! Dictionary service: CEDICT loading, local dictionary persistence and CRUD,
+//! pinyin conversion, definition links, lookup, fuzzy search, and
+//! dictionary-aware Chinese segmentation for OCR.
 
+mod local;
 mod pinyin;
 mod search;
+mod tokenizer;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -17,10 +19,13 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use local::{LocalDictionaryFile, RawDictionaryEntry};
 use search::SearchDocument;
+use tokenizer::Tokenizer;
 
 pub const DEFAULT_DICTIONARY_ID: &str = "default";
 pub const DEFAULT_DICTIONARY_NAME: &str = "Default (CEDICT)";
+const LOCAL_DICTIONARIES_DIR_NAME: &str = "dictionaries";
 
 /// Links a CJK run inside a definition so the renderer can look it up.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,83 +96,86 @@ pub struct DictionarySearchOptions {
     pub limit: usize,
 }
 
-#[derive(Debug, Clone)]
-struct RawEntry {
-    id: String,
-    traditional: String,
-    simplified: String,
-    pinyin: String,
-    definitions: String,
+/// Payload for creating a local dictionary; the service assigns id and dates.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDictionaryPayload {
+    pub name: String,
+    #[serde(default)]
+    pub url: Option<String>,
 }
 
-struct LoadedDictionary {
+/// Payload for updating a local dictionary's name and optional source URL.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDictionaryPayload {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+/// Payload shared by creating and updating a local dictionary entry.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDictionaryEntryPayload {
+    pub simplified: String,
+    pub traditional: String,
+    pub pinyin: String,
+    pub definitions: Vec<String>,
+}
+
+/// Result status shared by entry create and update commands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DictionaryEntryStatus {
+    Success,
+    Duplicate,
+    Error,
+}
+
+/// Result wire shape for entry create/update commands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DictionaryEntryResult {
+    pub status: DictionaryEntryStatus,
+}
+
+impl DictionaryEntryResult {
+    const fn status(status: DictionaryEntryStatus) -> Self {
+        Self { status }
+    }
+}
+
+struct DictionaryCore {
+    id: String,
+    dictionary_type: DictionaryType,
+    name: String,
     created_on: String,
     modified_on: String,
     word_map: HashMap<String, DictionaryEntry>,
     raw_simplified: Vec<String>,
     search_documents: Vec<SearchDocument>,
+    words: Vec<String>,
 }
 
-impl LoadedDictionary {
+impl DictionaryCore {
     fn minimal(&self) -> DictionaryMinimal {
         DictionaryMinimal {
-            id: DEFAULT_DICTIONARY_ID.to_string(),
-            dictionary_type: DictionaryType::System,
-            name: DEFAULT_DICTIONARY_NAME.to_string(),
+            id: self.id.clone(),
+            dictionary_type: self.dictionary_type,
+            name: self.name.clone(),
             created_on: self.created_on.clone(),
             modified_on: self.modified_on.clone(),
             word_count: self.word_map.len(),
         }
     }
 
-    fn append_entry(
-        &self,
-        entries: &mut HashMap<String, DictionaryEntry>,
-        insertion_order: &mut Vec<String>,
-        query: &str,
-    ) -> bool {
-        let Some(source) = self.word_map.get(query) else {
-            return false;
-        };
-        if let Some(existing) = entries.get_mut(query) {
-            existing
-                .definitions
-                .extend(source.definitions.iter().cloned());
-        } else {
-            entries.insert(query.to_string(), source.clone());
-            insertion_order.push(query.to_string());
-        }
-        true
+    #[cfg(test)]
+    fn get_entries<'q>(&self, queries: impl IntoIterator<Item = &'q str>) -> Vec<DictionaryEntry> {
+        get_entries_across(&[self], queries)
     }
 
-    fn get_entries<'a>(&self, queries: impl IntoIterator<Item = &'a str>) -> Vec<DictionaryEntry> {
-        let mut seen: HashSet<&str> = HashSet::new();
-        let mut entries: HashMap<String, DictionaryEntry> = HashMap::new();
-        let mut insertion_order: Vec<String> = Vec::new();
-
-        for query in queries {
-            if !seen.insert(query) {
-                continue;
-            }
-            if self.append_entry(&mut entries, &mut insertion_order, query) {
-                continue;
-            }
-            for character in query.chars() {
-                let single = character.to_string();
-                self.append_entry(&mut entries, &mut insertion_order, &single);
-            }
-        }
-
-        insertion_order
-            .into_iter()
-            .map(|key| {
-                entries
-                    .remove(&key)
-                    .expect("entry key came from the entry map")
-            })
-            .collect()
-    }
-
+    #[cfg(test)]
     fn get_entry(&self, query: &str) -> Option<DictionaryEntry> {
         let matches = self.get_entries(std::iter::once(query));
         if matches.len() == 1 {
@@ -177,85 +185,234 @@ impl LoadedDictionary {
         }
     }
 
-    fn selects_default(&self, options: &DictionarySearchOptions) -> bool {
-        match options.space {
+    #[cfg(test)]
+    fn search(&self, query: &str, options: &DictionarySearchOptions) -> Vec<DictionaryEntry> {
+        let selects_default = match options.space {
             DictionarySearchSpace::All => true,
             DictionarySearchSpace::Specific => matches!(
                 options.dictionary_id.as_deref(),
                 None | Some("") | Some(DEFAULT_DICTIONARY_ID)
             ),
-        }
-    }
-
-    fn search(&self, query: &str, options: &DictionarySearchOptions) -> Vec<DictionaryEntry> {
-        if !self.selects_default(options) || self.raw_simplified.is_empty() {
+        };
+        if !selects_default {
             return Vec::new();
         }
-
-        let entries = if query.is_empty() {
-            let queries = self.raw_simplified.iter().map(String::as_str);
-            self.get_entries(queries)
-        } else {
-            let indices = search::search_documents(query, &self.search_documents);
-            let queries = indices
-                .into_iter()
-                .map(|index| self.raw_simplified[index].as_str());
-            self.get_entries(queries)
-        };
-
-        let start = options.offset.min(entries.len());
-        let end = start.saturating_add(options.limit).min(entries.len());
-        entries[start..end].to_vec()
+        search_in_dictionaries(&[self], query, options)
     }
 }
 
-impl DictionaryService {
-    pub async fn list_dictionaries(&self) -> Result<Vec<DictionaryMinimal>, String> {
-        let dictionary = self.ensure_loaded().await?;
-        Ok(vec![dictionary.minimal()])
+struct LocalDictionary {
+    core: DictionaryCore,
+    raw_entries: Vec<RawDictionaryEntry>,
+    url: Option<String>,
+}
+
+impl LocalDictionary {
+    fn file(&self) -> LocalDictionaryFile {
+        LocalDictionaryFile {
+            id: self.core.id.clone(),
+            name: self.core.name.clone(),
+            raw_entries: self.raw_entries.clone(),
+            url: self.url.clone(),
+            created_on: self.core.created_on.clone(),
+            modified_on: self.core.modified_on.clone(),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct DictionaryStore {
+    default: Arc<DictionaryCore>,
+    locals: Vec<Arc<LocalDictionary>>,
+}
+
+impl DictionaryStore {
+    fn list_minimal(&self) -> Vec<DictionaryMinimal> {
+        std::iter::once(self.default.minimal())
+            .chain(self.locals.iter().map(|local| local.core.minimal()))
+            .collect()
     }
 
-    pub async fn search(
-        &self,
-        query: &str,
-        options: &DictionarySearchOptions,
-    ) -> Result<Vec<DictionaryEntry>, String> {
-        let dictionary = self.ensure_loaded().await?;
-        Ok(dictionary.search(query, options))
+    fn selected_dictionaries(&self, options: &DictionarySearchOptions) -> Vec<&DictionaryCore> {
+        match options.space {
+            DictionarySearchSpace::All => std::iter::once(self.default.as_ref())
+                .chain(self.locals.iter().map(|local| &local.core))
+                .collect(),
+            DictionarySearchSpace::Specific => match options.dictionary_id.as_deref() {
+                None | Some("") | Some(DEFAULT_DICTIONARY_ID) => vec![self.default.as_ref()],
+                Some(id) => self
+                    .locals
+                    .iter()
+                    .find(|local| local.core.id == id)
+                    .map(|local| vec![&local.core])
+                    .unwrap_or_default(),
+            },
+        }
     }
 
-    pub async fn entry_of_word(&self, word: &str) -> Result<Option<DictionaryEntry>, String> {
-        let dictionary = self.ensure_loaded().await?;
-        Ok(dictionary.get_entry(word))
+    fn all_cores(&self) -> Vec<&DictionaryCore> {
+        std::iter::once(self.default.as_ref())
+            .chain(self.locals.iter().map(|local| &local.core))
+            .collect()
     }
+
+    fn search(&self, query: &str, options: &DictionarySearchOptions) -> Vec<DictionaryEntry> {
+        let dictionaries = self.selected_dictionaries(options);
+        search_in_dictionaries(&dictionaries, query, options)
+    }
+
+    fn get_entry(&self, word: &str) -> Option<DictionaryEntry> {
+        let dictionaries = self.all_cores();
+        let matches = get_entries_across(&dictionaries, std::iter::once(word));
+        if matches.len() == 1 {
+            matches.into_iter().next()
+        } else {
+            None
+        }
+    }
+
+    fn entries_for_words(&self, words: &[String]) -> Vec<DictionaryEntry> {
+        let dictionaries = self.all_cores();
+        get_entries_across(&dictionaries, words.iter().map(String::as_str))
+    }
+
+    fn all_words(&self) -> Vec<String> {
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut words = Vec::new();
+        for core in self.all_cores() {
+            for word in &core.words {
+                if seen.insert(word.as_str()) {
+                    words.push(word.clone());
+                }
+            }
+        }
+        words
+    }
+}
+
+fn append_entry_across(
+    dictionaries: &[&DictionaryCore],
+    entries: &mut HashMap<String, DictionaryEntry>,
+    insertion_order: &mut Vec<String>,
+    query: &str,
+) -> bool {
+    let mut found = false;
+    for dictionary in dictionaries {
+        let Some(source) = dictionary.word_map.get(query) else {
+            continue;
+        };
+        found = true;
+        if let Some(existing) = entries.get_mut(query) {
+            existing
+                .definitions
+                .extend(source.definitions.iter().cloned());
+        } else {
+            entries.insert(query.to_string(), source.clone());
+            insertion_order.push(query.to_string());
+        }
+    }
+    found
+}
+
+fn get_entries_across<'q>(
+    dictionaries: &[&DictionaryCore],
+    queries: impl IntoIterator<Item = &'q str>,
+) -> Vec<DictionaryEntry> {
+    let mut seen: HashSet<&str> = HashSet::new();
+    let mut entries: HashMap<String, DictionaryEntry> = HashMap::new();
+    let mut insertion_order: Vec<String> = Vec::new();
+
+    for query in queries {
+        if !seen.insert(query) {
+            continue;
+        }
+        if append_entry_across(dictionaries, &mut entries, &mut insertion_order, query) {
+            continue;
+        }
+        for character in query.chars() {
+            let single = character.to_string();
+            append_entry_across(dictionaries, &mut entries, &mut insertion_order, &single);
+        }
+    }
+
+    insertion_order
+        .into_iter()
+        .map(|key| {
+            entries
+                .remove(&key)
+                .expect("entry key came from the entry map")
+        })
+        .collect()
+}
+
+fn search_in_dictionaries(
+    dictionaries: &[&DictionaryCore],
+    query: &str,
+    options: &DictionarySearchOptions,
+) -> Vec<DictionaryEntry> {
+    if dictionaries.is_empty() {
+        return Vec::new();
+    }
+
+    let entries = if query.is_empty() {
+        let queries = dictionaries
+            .iter()
+            .flat_map(|dictionary| dictionary.raw_simplified.iter().map(String::as_str));
+        get_entries_across(dictionaries, queries)
+    } else {
+        let mut documents: Vec<&SearchDocument> = Vec::new();
+        let mut document_sources: Vec<(usize, usize)> = Vec::new();
+        for (dictionary_index, dictionary) in dictionaries.iter().enumerate() {
+            for (raw_index, document) in dictionary.search_documents.iter().enumerate() {
+                documents.push(document);
+                document_sources.push((dictionary_index, raw_index));
+            }
+        }
+        let matched_indices = search::search_documents(query, &documents);
+        let queries = matched_indices.into_iter().map(|index| {
+            let (dictionary_index, raw_index) = document_sources[index];
+            dictionaries[dictionary_index].raw_simplified[raw_index].as_str()
+        });
+        get_entries_across(dictionaries, queries)
+    };
+
+    let start = options.offset.min(entries.len());
+    let end = start.saturating_add(options.limit).min(entries.len());
+    entries[start..end].to_vec()
 }
 
 struct ServiceInner {
     path: PathBuf,
-    cache: Mutex<Option<Result<Arc<LoadedDictionary>, String>>>,
-    init_gate: tokio::sync::Mutex<()>,
+    dictionaries_dir: PathBuf,
+    cache: Mutex<Option<Result<Arc<DictionaryStore>, String>>>,
+    state_gate: tokio::sync::Mutex<()>,
+    tokenizer: Arc<Tokenizer>,
 }
 
 /// Managed dictionary service. Loading happens on first use (or in a spawned
-/// background task) so Tauri startup is never blocked by parsing CEDICT.
+/// background task) so Tauri startup is never blocked by parsing CEDICT or
+/// local dictionary files.
 #[derive(Clone)]
 pub struct DictionaryService {
     inner: Arc<ServiceInner>,
 }
 
 impl DictionaryService {
-    pub fn new(path: PathBuf) -> Self {
+    pub fn new(path: PathBuf, dictionaries_dir: PathBuf) -> Self {
         Self {
             inner: Arc::new(ServiceInner {
                 path,
+                dictionaries_dir,
                 cache: Mutex::new(None),
-                init_gate: tokio::sync::Mutex::new(()),
+                state_gate: tokio::sync::Mutex::new(()),
+                tokenizer: Arc::new(Tokenizer::new()),
             }),
         }
     }
 
-    /// Starts loading CEDICT without blocking shutdown or setup; failures are
-    /// logged and still returned by the first command that needs the data.
+    /// Starts loading dictionaries without blocking shutdown or setup;
+    /// failures are logged and still returned by the first command that needs
+    /// the data.
     pub fn start_background_init(&self) {
         let service = self.clone();
         tauri::async_runtime::spawn(async move {
@@ -265,22 +422,36 @@ impl DictionaryService {
         });
     }
 
-    async fn ensure_loaded(&self) -> Result<Arc<LoadedDictionary>, String> {
+    fn cached(&self) -> Option<Result<Arc<DictionaryStore>, String>> {
+        self.inner
+            .cache
+            .lock()
+            .expect("dictionary cache lock poisoned")
+            .clone()
+    }
+
+    async fn ensure_loaded(&self) -> Result<Arc<DictionaryStore>, String> {
         if let Some(cached) = self.cached() {
             return cached;
         }
 
-        let _gate = self.inner.init_gate.lock().await;
+        let _gate = self.inner.state_gate.lock().await;
+        self.ensure_loaded_locked().await
+    }
+
+    async fn ensure_loaded_locked(&self) -> Result<Arc<DictionaryStore>, String> {
         if let Some(cached) = self.cached() {
             return cached;
         }
 
         let path = self.inner.path.clone();
-        let result = match tokio::task::spawn_blocking(move || load_dictionary(&path)).await {
-            Ok(Ok(dictionary)) => Ok(Arc::new(dictionary)),
-            Ok(Err(error)) => Err(error),
-            Err(error) => Err(format!("dictionary initialization task failed: {error}")),
-        };
+        let dictionaries_dir = self.inner.dictionaries_dir.clone();
+        let result =
+            match tokio::task::spawn_blocking(move || load_store(&path, &dictionaries_dir)).await {
+                Ok(Ok(store)) => Ok(Arc::new(store)),
+                Ok(Err(error)) => Err(error),
+                Err(error) => Err(format!("dictionary initialization task failed: {error}")),
+            };
         let mut cache = self
             .inner
             .cache
@@ -290,17 +461,395 @@ impl DictionaryService {
         result
     }
 
-    fn cached(&self) -> Option<Result<Arc<LoadedDictionary>, String>> {
-        self.inner
-            .cache
-            .lock()
-            .expect("dictionary cache lock poisoned")
-            .clone()
+    async fn with_store_update<T, F>(&self, update: F) -> Result<T, String>
+    where
+        T: Send + 'static,
+        F: FnOnce(Arc<DictionaryStore>, &Path) -> Result<(DictionaryStore, T), String>
+            + Send
+            + 'static,
+    {
+        let _gate = self.inner.state_gate.lock().await;
+        let store = self.ensure_loaded_locked().await?;
+
+        let dictionaries_dir = self.inner.dictionaries_dir.clone();
+        let old_store = Arc::clone(&store);
+        let (new_store, result) =
+            tokio::task::spawn_blocking(move || update(store, &dictionaries_dir))
+                .await
+                .map_err(|error| format!("dictionary update task failed: {error}"))??;
+        let new_store = Arc::new(new_store);
+        {
+            let mut cache = self
+                .inner
+                .cache
+                .lock()
+                .expect("dictionary cache lock poisoned");
+            *cache = Some(Ok(Arc::clone(&new_store)));
+        }
+
+        let tokenizer = Arc::clone(&self.inner.tokenizer);
+        if let Err(error) = tokio::task::spawn_blocking(move || {
+            let old_words = old_store.all_words();
+            let new_words = new_store.all_words();
+            tokenizer.sync_words(&old_words, &new_words);
+        })
+        .await
+        {
+            eprintln!("failed to update dictionary tokenizer: {error}");
+        }
+
+        Ok(result)
     }
+
+    pub async fn list_dictionaries(&self) -> Result<Vec<DictionaryMinimal>, String> {
+        let store = self.ensure_loaded().await?;
+        Ok(store.list_minimal())
+    }
+
+    pub async fn search(
+        &self,
+        query: &str,
+        options: &DictionarySearchOptions,
+    ) -> Result<Vec<DictionaryEntry>, String> {
+        let store = self.ensure_loaded().await?;
+        Ok(store.search(query, options))
+    }
+
+    pub async fn entry_of_word(&self, word: &str) -> Result<Option<DictionaryEntry>, String> {
+        let store = self.ensure_loaded().await?;
+        Ok(store.get_entry(word))
+    }
+
+    pub async fn entries_for_words(
+        &self,
+        words: &[String],
+    ) -> Result<Vec<DictionaryEntry>, String> {
+        let store = self.ensure_loaded().await?;
+        Ok(store.entries_for_words(words))
+    }
+
+    pub async fn segment_text(&self, text: &str) -> Result<Vec<String>, String> {
+        let store = self.ensure_loaded().await?;
+        let tokenizer = Arc::clone(&self.inner.tokenizer);
+        let text = text.to_string();
+        tokio::task::spawn_blocking(move || tokenizer.segment(|| store.all_words(), &text))
+            .await
+            .map_err(|error| format!("dictionary segmentation task failed: {error}"))
+    }
+
+    pub async fn create_dictionary(
+        &self,
+        payload: CreateDictionaryPayload,
+    ) -> Result<DictionaryMinimal, String> {
+        local::validate_dictionary_name(&payload.name)?;
+        self.with_store_update(move |store, directory| {
+            let now = current_iso8601();
+            let id = Uuid::new_v4().to_string();
+            let core = build_core(&[], &id, DictionaryType::Custom, &payload.name, &now, &now);
+            let local = LocalDictionary {
+                core,
+                raw_entries: Vec::new(),
+                url: payload.url,
+            };
+            local::save_local_dictionary(directory, &local.file())?;
+            let minimal = local.core.minimal();
+            let mut new_store = (*store).clone();
+            new_store.locals.push(Arc::new(local));
+            Ok((new_store, minimal))
+        })
+        .await
+    }
+
+    pub async fn update_dictionary(
+        &self,
+        payload: UpdateDictionaryPayload,
+    ) -> Result<DictionaryMinimal, String> {
+        local::validate_dictionary_id(&payload.id)?;
+        local::validate_dictionary_name(&payload.name)?;
+        self.with_store_update(move |store, directory| {
+            let index = store
+                .locals
+                .iter()
+                .position(|local| local.core.id == payload.id)
+                .ok_or_else(|| format!("local dictionary not found: {}", payload.id))?;
+            let existing = &store.locals[index];
+            let updated = rebuild_local(
+                existing,
+                existing.raw_entries.clone(),
+                payload.name,
+                payload.url,
+                current_iso8601(),
+            );
+            local::save_local_dictionary(directory, &updated.file())?;
+            let minimal = updated.core.minimal();
+            let mut new_store = (*store).clone();
+            new_store.locals[index] = Arc::new(updated);
+            Ok((new_store, minimal))
+        })
+        .await
+    }
+
+    pub async fn delete_dictionary(&self, id: &str) -> Result<(), String> {
+        local::validate_dictionary_id(id)?;
+        let id = id.to_string();
+        self.with_store_update(move |store, directory| {
+            let index = store
+                .locals
+                .iter()
+                .position(|local| local.core.id == id)
+                .ok_or_else(|| format!("local dictionary not found: {id}"))?;
+            local::delete_local_dictionary_file(directory, &id)?;
+            let mut new_store = (*store).clone();
+            new_store.locals.remove(index);
+            Ok((new_store, ()))
+        })
+        .await
+    }
+
+    pub async fn create_dictionary_entry(
+        &self,
+        dictionary_id: &str,
+        payload: CreateDictionaryEntryPayload,
+    ) -> Result<DictionaryEntryResult, String> {
+        let dictionary_id = dictionary_id.to_string();
+        self.with_store_update(move |store, directory| {
+            if let Err(error) = validate_entry_payload(&payload) {
+                eprintln!("rejected dictionary entry: {error}");
+                return Ok((
+                    (*store).clone(),
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                ));
+            }
+
+            let Some(index) = store
+                .locals
+                .iter()
+                .position(|local| local.core.id == dictionary_id)
+            else {
+                return Ok((
+                    (*store).clone(),
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                ));
+            };
+            let existing = &store.locals[index];
+            if existing.core.word_map.contains_key(&payload.simplified) {
+                return Ok((
+                    (*store).clone(),
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Duplicate),
+                ));
+            }
+
+            let mut raw_entries = existing.raw_entries.clone();
+            raw_entries.push(RawDictionaryEntry {
+                id: Uuid::new_v4().to_string(),
+                simplified: payload.simplified,
+                traditional: payload.traditional,
+                pinyin: payload.pinyin,
+                definitions: payload.definitions.join("/"),
+            });
+            let updated = rebuild_local(
+                existing,
+                raw_entries,
+                existing.core.name.clone(),
+                existing.url.clone(),
+                current_iso8601(),
+            );
+            local::save_local_dictionary(directory, &updated.file())?;
+            let mut new_store = (*store).clone();
+            new_store.locals[index] = Arc::new(updated);
+            Ok((
+                new_store,
+                DictionaryEntryResult::status(DictionaryEntryStatus::Success),
+            ))
+        })
+        .await
+    }
+
+    pub async fn update_dictionary_entry(
+        &self,
+        dictionary_id: &str,
+        entry_id: &str,
+        payload: CreateDictionaryEntryPayload,
+    ) -> Result<DictionaryEntryResult, String> {
+        let dictionary_id = dictionary_id.to_string();
+        let entry_id = entry_id.to_string();
+        self.with_store_update(move |store, directory| {
+            if let Err(error) = validate_entry_payload(&payload) {
+                eprintln!("rejected dictionary entry: {error}");
+                return Ok((
+                    (*store).clone(),
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                ));
+            }
+
+            let Some(index) = store
+                .locals
+                .iter()
+                .position(|local| local.core.id == dictionary_id)
+            else {
+                return Ok((
+                    (*store).clone(),
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                ));
+            };
+            let existing = &store.locals[index];
+            let Some(entry_index) = existing
+                .raw_entries
+                .iter()
+                .position(|entry| entry.id == entry_id)
+            else {
+                return Ok((
+                    (*store).clone(),
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                ));
+            };
+
+            if payload.simplified != existing.raw_entries[entry_index].simplified
+                && existing.core.word_map.contains_key(&payload.simplified)
+            {
+                return Ok((
+                    (*store).clone(),
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Duplicate),
+                ));
+            }
+
+            let mut raw_entries = existing.raw_entries.clone();
+            let entry = &mut raw_entries[entry_index];
+            entry.simplified = payload.simplified;
+            entry.traditional = payload.traditional;
+            entry.pinyin = payload.pinyin;
+            entry.definitions = payload.definitions.join("/");
+
+            let updated = rebuild_local(
+                existing,
+                raw_entries,
+                existing.core.name.clone(),
+                existing.url.clone(),
+                current_iso8601(),
+            );
+            local::save_local_dictionary(directory, &updated.file())?;
+            let mut new_store = (*store).clone();
+            new_store.locals[index] = Arc::new(updated);
+            Ok((
+                new_store,
+                DictionaryEntryResult::status(DictionaryEntryStatus::Success),
+            ))
+        })
+        .await
+    }
+
+    pub async fn delete_dictionary_entry(
+        &self,
+        dictionary_id: &str,
+        entry_id: &str,
+    ) -> Result<(), String> {
+        let dictionary_id = dictionary_id.to_string();
+        let entry_id = entry_id.to_string();
+        self.with_store_update(move |store, directory| {
+            let index = store
+                .locals
+                .iter()
+                .position(|local| local.core.id == dictionary_id)
+                .ok_or_else(|| format!("local dictionary not found: {dictionary_id}"))?;
+            let existing = &store.locals[index];
+            let entry_index = existing
+                .raw_entries
+                .iter()
+                .position(|entry| entry.id == entry_id)
+                .ok_or_else(|| format!("dictionary entry not found: {entry_id}"))?;
+
+            let mut raw_entries = existing.raw_entries.clone();
+            raw_entries.remove(entry_index);
+            let updated = rebuild_local(
+                existing,
+                raw_entries,
+                existing.core.name.clone(),
+                existing.url.clone(),
+                current_iso8601(),
+            );
+            local::save_local_dictionary(directory, &updated.file())?;
+            let mut new_store = (*store).clone();
+            new_store.locals[index] = Arc::new(updated);
+            Ok((new_store, ()))
+        })
+        .await
+    }
+}
+
+fn validate_entry_payload(payload: &CreateDictionaryEntryPayload) -> Result<(), String> {
+    if payload.simplified.trim().is_empty() {
+        return Err("dictionary entry simplified word must not be empty".to_string());
+    }
+    if payload.traditional.trim().is_empty() {
+        return Err("dictionary entry traditional word must not be empty".to_string());
+    }
+    if payload.pinyin.trim().is_empty() {
+        return Err("dictionary entry pinyin must not be empty".to_string());
+    }
+    if payload
+        .definitions
+        .iter()
+        .all(|definition| definition.trim().is_empty())
+    {
+        return Err("dictionary entry needs at least one definition".to_string());
+    }
+    Ok(())
+}
+
+fn rebuild_local(
+    existing: &LocalDictionary,
+    raw_entries: Vec<RawDictionaryEntry>,
+    name: String,
+    url: Option<String>,
+    modified_on: String,
+) -> LocalDictionary {
+    let core = build_core(
+        &raw_entries,
+        &existing.core.id,
+        DictionaryType::Custom,
+        &name,
+        &existing.core.created_on,
+        &modified_on,
+    );
+    LocalDictionary {
+        core,
+        raw_entries,
+        url,
+    }
+}
+
+fn build_local_dictionary(file: LocalDictionaryFile) -> LocalDictionary {
+    let core = build_core(
+        &file.raw_entries,
+        &file.id,
+        DictionaryType::Custom,
+        &file.name,
+        &file.created_on,
+        &file.modified_on,
+    );
+    LocalDictionary {
+        core,
+        raw_entries: file.raw_entries,
+        url: file.url,
+    }
+}
+
+fn load_store(path: &Path, dictionaries_dir: &Path) -> Result<DictionaryStore, String> {
+    let default = load_dictionary(path)?;
+    let local_files = local::load_local_dictionaries(dictionaries_dir)?;
+    let locals = local_files
+        .into_iter()
+        .map(|file| Arc::new(build_local_dictionary(file)))
+        .collect();
+    Ok(DictionaryStore {
+        default: Arc::new(default),
+        locals,
+    })
 }
 
 /// Builds the managed dictionary service and resolves the CEDICT location:
 /// manifest `../public` in dev, `resource_dir()/cedict_ts.u8` in production.
+/// Local dictionaries live under `<app_data_dir>/dictionaries`.
 pub fn create_service(app: &AppHandle) -> Result<DictionaryService, String> {
     let path = if tauri::is_dev() {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../public/cedict_ts.u8")
@@ -310,10 +859,11 @@ pub fn create_service(app: &AppHandle) -> Result<DictionaryService, String> {
             .map_err(|error| format!("failed to resolve the resource directory: {error}"))?
             .join("cedict_ts.u8")
     };
-    Ok(DictionaryService::new(path))
+    let dictionaries_dir = crate::paths::app_data_dir(app)?.join(LOCAL_DICTIONARIES_DIR_NAME);
+    Ok(DictionaryService::new(path, dictionaries_dir))
 }
 
-fn load_dictionary(path: &Path) -> Result<LoadedDictionary, String> {
+fn load_dictionary(path: &Path) -> Result<DictionaryCore, String> {
     let text = fs::read_to_string(path).map_err(|error| match error.kind() {
         ErrorKind::NotFound => format!("missing CEDICT dictionary file: {}", path.display()),
         ErrorKind::InvalidData => {
@@ -335,11 +885,11 @@ fn load_dictionary(path: &Path) -> Result<LoadedDictionary, String> {
     Ok(build_dictionary(raw_entries))
 }
 
-fn parse_cedict(text: &str) -> Vec<RawEntry> {
+fn parse_cedict(text: &str) -> Vec<RawDictionaryEntry> {
     let mut entries = Vec::new();
     for line in text.split('\n') {
         if let Some((traditional, simplified, pinyin, definitions)) = parse_cedict_line(line) {
-            entries.push(RawEntry {
+            entries.push(RawDictionaryEntry {
                 id: Uuid::new_v4().to_string(),
                 traditional: traditional.to_string(),
                 simplified: simplified.to_string(),
@@ -397,45 +947,64 @@ fn trim_required_whitespace(value: &str) -> Option<&str> {
     }
 }
 
-fn build_dictionary(raw_entries: Vec<RawEntry>) -> LoadedDictionary {
+fn build_dictionary(raw_entries: Vec<RawDictionaryEntry>) -> DictionaryCore {
     let timestamp = current_iso8601();
+    build_core(
+        &raw_entries,
+        DEFAULT_DICTIONARY_ID,
+        DictionaryType::System,
+        DEFAULT_DICTIONARY_NAME,
+        &timestamp,
+        &timestamp,
+    )
+}
+
+fn build_core(
+    raw_entries: &[RawDictionaryEntry],
+    id: &str,
+    dictionary_type: DictionaryType,
+    name: &str,
+    created_on: &str,
+    modified_on: &str,
+) -> DictionaryCore {
     let mut word_map: HashMap<String, DictionaryEntry> = HashMap::new();
     let mut raw_simplified = Vec::with_capacity(raw_entries.len());
     let mut search_documents = Vec::with_capacity(raw_entries.len());
+    let mut words = Vec::new();
+    let mut seen_words: HashSet<String> = HashSet::new();
 
     for raw in raw_entries {
-        let RawEntry {
-            id,
-            traditional,
-            simplified,
-            pinyin,
-            definitions,
-        } = raw;
-        let is_variant = definitions.contains("variant of");
+        for word in [&raw.traditional, &raw.simplified] {
+            if !word.trim().is_empty() && seen_words.insert(word.clone()) {
+                words.push(word.clone());
+            }
+        }
+
+        let is_variant = raw.definitions.contains("variant of");
         let (converted_pinyin, converted_definitions) = if is_variant {
-            (pinyin, definitions)
+            (raw.pinyin.to_lowercase(), raw.definitions.clone())
         } else {
-            let converted_pinyin = pinyin::convert_num_to_symbol(&pinyin.to_lowercase());
-            let converted_definitions = convert_definition_pinyin(&definitions);
+            let converted_pinyin = pinyin::convert_num_to_symbol(&raw.pinyin.to_lowercase());
+            let converted_definitions = convert_definition_pinyin(&raw.definitions);
             let processed: Vec<DictionaryDefinition> = converted_definitions
                 .split('/')
                 .map(|definition| DictionaryDefinition {
                     definition: definition.to_string(),
-                    source_dictionary_name: DEFAULT_DICTIONARY_NAME.to_string(),
-                    dictionary_type: DictionaryType::System,
+                    source_dictionary_name: name.to_string(),
+                    dictionary_type,
                     links: definition_links(definition),
                 })
                 .collect();
 
-            if let Some(existing) = word_map.get_mut(&simplified) {
+            if let Some(existing) = word_map.get_mut(&raw.simplified) {
                 existing.definitions.extend(processed);
             } else {
                 word_map.insert(
-                    simplified.clone(),
+                    raw.simplified.clone(),
                     DictionaryEntry {
-                        id,
-                        traditional: traditional.clone(),
-                        simplified: simplified.clone(),
+                        id: raw.id.clone(),
+                        traditional: raw.traditional.clone(),
+                        simplified: raw.simplified.clone(),
                         pinyin: converted_pinyin.clone(),
                         definitions: processed,
                     },
@@ -445,20 +1014,24 @@ fn build_dictionary(raw_entries: Vec<RawEntry>) -> LoadedDictionary {
         };
 
         search_documents.push(SearchDocument::new([
-            &traditional,
-            &simplified,
+            &raw.traditional,
+            &raw.simplified,
             &converted_pinyin,
             &converted_definitions,
         ]));
-        raw_simplified.push(simplified);
+        raw_simplified.push(raw.simplified.clone());
     }
 
-    LoadedDictionary {
-        created_on: timestamp.clone(),
-        modified_on: timestamp,
+    DictionaryCore {
+        id: id.to_string(),
+        dictionary_type,
+        name: name.to_string(),
+        created_on: created_on.to_string(),
+        modified_on: modified_on.to_string(),
         word_map,
         raw_simplified,
         search_documents,
+        words,
     }
 }
 
@@ -574,6 +1147,62 @@ pub async fn get_dictionaries(
     service.list_dictionaries().await
 }
 
+#[tauri::command]
+pub async fn create_dictionary(
+    dictionary: CreateDictionaryPayload,
+    service: State<'_, DictionaryService>,
+) -> Result<DictionaryMinimal, String> {
+    service.create_dictionary(dictionary).await
+}
+
+#[tauri::command]
+pub async fn update_dictionary(
+    dictionary: UpdateDictionaryPayload,
+    service: State<'_, DictionaryService>,
+) -> Result<DictionaryMinimal, String> {
+    service.update_dictionary(dictionary).await
+}
+
+#[tauri::command]
+pub async fn delete_dictionary(
+    id: String,
+    service: State<'_, DictionaryService>,
+) -> Result<(), String> {
+    service.delete_dictionary(&id).await
+}
+
+#[tauri::command]
+pub async fn create_dictionary_entry(
+    dictionary_id: String,
+    entry: CreateDictionaryEntryPayload,
+    service: State<'_, DictionaryService>,
+) -> Result<DictionaryEntryResult, String> {
+    service.create_dictionary_entry(&dictionary_id, entry).await
+}
+
+#[tauri::command]
+pub async fn update_dictionary_entry(
+    dictionary_id: String,
+    entry_id: String,
+    payload: CreateDictionaryEntryPayload,
+    service: State<'_, DictionaryService>,
+) -> Result<DictionaryEntryResult, String> {
+    service
+        .update_dictionary_entry(&dictionary_id, &entry_id, payload)
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_dictionary_entry(
+    dictionary_id: String,
+    entry_id: String,
+    service: State<'_, DictionaryService>,
+) -> Result<(), String> {
+    service
+        .delete_dictionary_entry(&dictionary_id, &entry_id)
+        .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -585,7 +1214,29 @@ mod tests {
     const REAL_EXPECTED: &str =
         include_str!("../../../tests/fixtures/dictionary_real_expected.json");
 
-    fn sample_dictionary() -> LoadedDictionary {
+    struct TestDirectory {
+        path: PathBuf,
+    }
+
+    impl TestDirectory {
+        fn new() -> Self {
+            Self {
+                path: std::env::temp_dir().join(format!("fanyi-dict-test-{}", Uuid::new_v4())),
+            }
+        }
+
+        fn path(&self) -> &Path {
+            &self.path
+        }
+    }
+
+    impl Drop for TestDirectory {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    fn sample_dictionary() -> DictionaryCore {
         build_dictionary(parse_cedict(SAMPLE_CEDICT))
     }
 
@@ -595,8 +1246,57 @@ mod tests {
             .join(name)
     }
 
-    fn real_dictionary() -> &'static LoadedDictionary {
-        static REAL: OnceLock<LoadedDictionary> = OnceLock::new();
+    fn test_service(dictionaries_dir: PathBuf) -> DictionaryService {
+        DictionaryService::new(fixture_path("dictionary_sample.u8"), dictionaries_dir)
+    }
+
+    fn fixture_service_with_local(temp: &TestDirectory) -> DictionaryService {
+        let dictionaries_dir = temp.path().join("dictionaries");
+        fs::create_dir_all(&dictionaries_dir).expect("dictionaries directory should be created");
+        fs::copy(
+            fixture_path("local_dictionary.json"),
+            dictionaries_dir.join("local-favorites.json"),
+        )
+        .expect("local fixture should copy");
+        test_service(dictionaries_dir)
+    }
+
+    fn dictionary_payload(name: &str) -> CreateDictionaryPayload {
+        CreateDictionaryPayload {
+            name: name.to_string(),
+            url: Some("https://example.com/dictionary".to_string()),
+        }
+    }
+
+    fn entry_payload(simplified: &str) -> CreateDictionaryEntryPayload {
+        CreateDictionaryEntryPayload {
+            simplified: simplified.to_string(),
+            traditional: simplified.replace("气", "氣").replace("词", "詞"),
+            pinyin: "tian1 qi4 hen3 hao3".to_string(),
+            definitions: vec!["great weather".to_string(), "nice day".to_string()],
+        }
+    }
+
+    fn all_dictionaries_options() -> DictionarySearchOptions {
+        DictionarySearchOptions {
+            space: DictionarySearchSpace::All,
+            dictionary_id: None,
+            offset: 0,
+            limit: 10,
+        }
+    }
+
+    fn specific_options(dictionary_id: &str) -> DictionarySearchOptions {
+        DictionarySearchOptions {
+            space: DictionarySearchSpace::Specific,
+            dictionary_id: Some(dictionary_id.to_string()),
+            offset: 0,
+            limit: 10,
+        }
+    }
+
+    fn real_dictionary() -> &'static DictionaryCore {
+        static REAL: OnceLock<DictionaryCore> = OnceLock::new();
         REAL.get_or_init(|| {
             load_dictionary(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../public/cedict_ts.u8"))
                 .expect("real CEDICT should load")
@@ -824,24 +1524,8 @@ mod tests {
     #[test]
     fn when_searching_specific_default_dictionary_then_default_results_are_returned() {
         let dictionary = sample_dictionary();
-        let all = dictionary.search(
-            "你好",
-            &DictionarySearchOptions {
-                space: DictionarySearchSpace::All,
-                dictionary_id: None,
-                offset: 0,
-                limit: 10,
-            },
-        );
-        let specific = dictionary.search(
-            "你好",
-            &DictionarySearchOptions {
-                space: DictionarySearchSpace::Specific,
-                dictionary_id: Some(DEFAULT_DICTIONARY_ID.to_string()),
-                offset: 0,
-                limit: 10,
-            },
-        );
+        let all = dictionary.search("你好", &all_dictionaries_options());
+        let specific = dictionary.search("你好", &specific_options(DEFAULT_DICTIONARY_ID));
 
         assert_eq!(specific, all);
         assert_eq!(specific.len(), 2);
@@ -906,6 +1590,75 @@ mod tests {
                 "dictionaryType": "system",
                 "links": [{ "word": "你", "start": 4 }]
             })
+        );
+    }
+
+    #[test]
+    fn when_serializing_local_dictionary_results_then_renderer_shapes_are_used() {
+        let minimal = DictionaryMinimal {
+            id: "local-favorites".to_string(),
+            dictionary_type: DictionaryType::Custom,
+            name: "My Words".to_string(),
+            created_on: "2026-01-01T00:00:00.000Z".to_string(),
+            modified_on: "2026-01-02T00:00:00.000Z".to_string(),
+            word_count: 3,
+        };
+        let result = DictionaryEntryResult::status(DictionaryEntryStatus::Success);
+
+        assert_eq!(
+            serde_json::to_value(&minimal).expect("minimal should serialize"),
+            serde_json::json!({
+                "id": "local-favorites",
+                "type": "custom",
+                "name": "My Words",
+                "createdOn": "2026-01-01T00:00:00.000Z",
+                "modifiedOn": "2026-01-02T00:00:00.000Z",
+                "wordCount": 3
+            })
+        );
+        assert_eq!(
+            serde_json::to_value(result).expect("result should serialize"),
+            serde_json::json!({ "status": "success" })
+        );
+    }
+
+    #[tokio::test]
+    async fn when_segmenting_with_real_cedict_then_safe_chinese_text_splits_into_known_words() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = DictionaryService::new(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../public/cedict_ts.u8"),
+            temp.path().join("dictionaries"),
+        );
+
+        // Act
+        let tokens = service
+            .segment_text("你好世界今天天气很好欢迎使用翻译工具")
+            .await
+            .expect("segmentation should succeed");
+
+        // Assert
+        assert_eq!(
+            tokens,
+            vec![
+                "你好", "世界", "今天", "天气", "很", "好", "欢迎", "使用", "翻译", "工具"
+            ]
+        );
+    }
+
+    #[test]
+    fn when_deserializing_entry_payload_then_camel_case_definitions_array_is_accepted() {
+        let payload: CreateDictionaryEntryPayload = serde_json::from_value(serde_json::json!({
+            "simplified": "天气很好",
+            "traditional": "天氣很好",
+            "pinyin": "tian1 qi4 hen3 hao3",
+            "definitions": ["great weather", "nice day"]
+        }))
+        .expect("payload should deserialize");
+
+        assert_eq!(
+            payload.definitions,
+            vec!["great weather".to_string(), "nice day".to_string()]
         );
     }
 
@@ -1002,24 +1755,31 @@ mod tests {
         );
     }
 
+    #[test]
+    fn when_local_dictionary_file_is_corrupt_then_error_names_the_file() {
+        let temp = TestDirectory::new();
+        fs::create_dir_all(temp.path()).expect("temp directory should be created");
+        let path = temp.path().join("broken.json");
+        fs::write(&path, "{ broken").expect("corrupt file should be written");
+
+        let error =
+            local::parse_local_dictionary_file(&path).expect_err("corrupt file should fail");
+
+        assert!(error.contains(&path.display().to_string()));
+        assert!(error.contains("invalid local dictionary JSON"));
+    }
+
     #[tokio::test]
     async fn when_service_loads_lazily_then_it_lists_searches_and_looks_up_entries() {
-        let service = DictionaryService::new(fixture_path("dictionary_sample.u8"));
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
 
         let dictionaries = service
             .list_dictionaries()
             .await
             .expect("sample dictionary should load");
         let entries = service
-            .search(
-                "hello",
-                &DictionarySearchOptions {
-                    space: DictionarySearchSpace::All,
-                    dictionary_id: None,
-                    offset: 0,
-                    limit: 5,
-                },
-            )
+            .search("hello", &all_dictionaries_options())
             .await
             .expect("search should succeed");
         let entry = service
@@ -1034,7 +1794,8 @@ mod tests {
 
     #[tokio::test]
     async fn when_service_is_loaded_by_concurrent_requests_then_both_succeed() {
-        let service = DictionaryService::new(fixture_path("dictionary_sample.u8"));
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
 
         let (first, second) =
             tokio::join!(service.list_dictionaries(), service.list_dictionaries());
@@ -1044,20 +1805,14 @@ mod tests {
 
     #[tokio::test]
     async fn when_service_load_fails_then_every_command_returns_the_clear_error() {
-        let service = DictionaryService::new(fixture_path("missing-cedict.u8"));
+        let temp = TestDirectory::new();
+        let service = DictionaryService::new(
+            fixture_path("missing-cedict.u8"),
+            temp.path().join("dictionaries"),
+        );
 
         let listing = service.list_dictionaries().await;
-        let search = service
-            .search(
-                "你好",
-                &DictionarySearchOptions {
-                    space: DictionarySearchSpace::All,
-                    dictionary_id: None,
-                    offset: 0,
-                    limit: 10,
-                },
-            )
-            .await;
+        let search = service.search("你好", &all_dictionaries_options()).await;
         let lookup = service.entry_of_word("你好").await;
 
         assert!(listing
@@ -1065,5 +1820,662 @@ mod tests {
             .is_err_and(|error| error.contains("missing CEDICT dictionary file")));
         assert!(search.is_err());
         assert!(lookup.is_err());
+    }
+
+    #[tokio::test]
+    async fn when_local_dictionary_json_exists_then_listing_and_lookup_include_it() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = fixture_service_with_local(&temp);
+
+        // Act
+        let dictionaries = service.list_dictionaries().await.expect("list should load");
+        let entry = service
+            .entry_of_word("自定义词")
+            .await
+            .expect("lookup should succeed")
+            .expect("local entry should exist");
+
+        // Assert
+        assert_eq!(dictionaries.len(), 2);
+        assert_eq!(
+            dictionaries[1],
+            DictionaryMinimal {
+                id: "local-favorites".to_string(),
+                dictionary_type: DictionaryType::Custom,
+                name: "My Words".to_string(),
+                created_on: "2026-01-01T00:00:00.000Z".to_string(),
+                modified_on: "2026-01-02T00:00:00.000Z".to_string(),
+                word_count: 3,
+            }
+        );
+        assert_eq!(entry.pinyin, "zì dìng yì cí");
+    }
+
+    #[tokio::test]
+    async fn when_local_dictionary_overlaps_default_then_definitions_merge_with_custom_metadata() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = fixture_service_with_local(&temp);
+
+        // Act
+        let entry = service
+            .entry_of_word("你好")
+            .await
+            .expect("lookup should succeed")
+            .expect("entry should exist");
+        let local_definition = entry
+            .definitions
+            .last()
+            .expect("merged entry should have definitions");
+
+        // Assert
+        assert_eq!(entry.definitions.len(), 3);
+        assert_eq!(local_definition.definition, "hello from local");
+        assert_eq!(
+            (
+                local_definition.source_dictionary_name.as_str(),
+                local_definition.dictionary_type
+            ),
+            ("My Words", DictionaryType::Custom)
+        );
+    }
+
+    #[tokio::test]
+    async fn when_local_dictionary_definitions_have_links_and_pinyin_then_they_are_processed() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = fixture_service_with_local(&temp);
+
+        // Act
+        let entry = service
+            .entry_of_word("自定义词")
+            .await
+            .expect("lookup should succeed")
+            .expect("local entry should exist");
+
+        // Assert
+        assert_eq!(entry.definitions.len(), 2);
+        assert_eq!(entry.definitions[0].definition, "custom word 见 你 [nǐ]");
+        assert_eq!(
+            entry.definitions[0].links,
+            vec![
+                DictionaryLink {
+                    word: "见".to_string(),
+                    start: 12,
+                },
+                DictionaryLink {
+                    word: "你".to_string(),
+                    start: 14,
+                },
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn when_local_dictionary_entries_are_variant_of_then_lookup_skips_them() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = fixture_service_with_local(&temp);
+
+        // Act
+        let entry = service
+            .entry_of_word("变体")
+            .await
+            .expect("lookup should succeed");
+
+        // Assert
+        assert_eq!(entry, None);
+    }
+
+    #[tokio::test]
+    async fn when_local_dictionary_directory_contains_invalid_files_then_valid_files_still_load() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let dictionaries_dir = temp.path().join("dictionaries");
+        fs::create_dir_all(&dictionaries_dir).expect("dictionary directory should be created");
+        fs::copy(
+            fixture_path("local_dictionary.json"),
+            dictionaries_dir.join("local-favorites.json"),
+        )
+        .expect("local fixture should copy");
+        fs::write(dictionaries_dir.join("corrupt.json"), "{ not json")
+            .expect("corrupt file should be written");
+        fs::write(
+            dictionaries_dir.join("bad-date.json"),
+            r#"{"id":"bad-date","name":"Bad","rawEntries":[],"createdOn":"not-a-date","modifiedOn":"2026-01-01T00:00:00Z"}"#,
+        )
+        .expect("invalid date file should be written");
+        let service = test_service(dictionaries_dir);
+
+        // Act
+        let dictionaries = service.list_dictionaries().await.expect("list should load");
+
+        // Assert
+        assert_eq!(dictionaries.len(), 2);
+        assert_eq!(dictionaries[1].id, "local-favorites");
+    }
+
+    #[tokio::test]
+    async fn when_local_dictionary_directory_is_missing_then_service_creates_it() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let dictionaries_dir = temp.path().join("dictionaries");
+        let service = test_service(dictionaries_dir.clone());
+
+        // Act
+        let dictionaries = service.list_dictionaries().await.expect("list should load");
+
+        // Assert
+        assert_eq!(dictionaries.len(), 1);
+        assert!(dictionaries_dir.is_dir());
+    }
+
+    #[tokio::test]
+    async fn when_creating_dictionary_then_uuid_dates_and_minimal_metadata_are_returned() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+        let payload = dictionary_payload("Travel Words");
+
+        // Act
+        let created = service
+            .create_dictionary(payload)
+            .await
+            .expect("create should succeed");
+
+        // Assert
+        assert!(Uuid::parse_str(&created.id).is_ok());
+        assert_eq!(
+            (
+                created.dictionary_type,
+                created.name.as_str(),
+                created.word_count
+            ),
+            (DictionaryType::Custom, "Travel Words", 0)
+        );
+        assert_eq!(created.created_on, created.modified_on);
+    }
+
+    #[tokio::test]
+    async fn when_creating_dictionary_then_pretty_json_file_reloads_with_same_metadata() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let dictionaries_dir = temp.path().join("dictionaries");
+        let service = test_service(dictionaries_dir.clone());
+
+        // Act
+        let created = service
+            .create_dictionary(dictionary_payload("Travel Words"))
+            .await
+            .expect("create should succeed");
+        let path = local::dictionary_file_path(&dictionaries_dir, &created.id);
+        let text = fs::read_to_string(&path).expect("dictionary file should exist");
+        let value: serde_json::Value = serde_json::from_str(&text).expect("file should be JSON");
+        let reloaded = test_service(dictionaries_dir)
+            .list_dictionaries()
+            .await
+            .expect("reload should succeed");
+
+        // Assert
+        assert!(text.starts_with("{\n  \"id\""));
+        assert_eq!(value["rawEntries"], serde_json::json!([]));
+        assert_eq!(reloaded[1], created);
+    }
+
+    #[tokio::test]
+    async fn when_creating_dictionary_with_empty_name_then_command_returns_an_error() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+
+        // Act
+        let error = service
+            .create_dictionary(CreateDictionaryPayload {
+                name: "  ".to_string(),
+                url: None,
+            })
+            .await
+            .expect_err("empty names should be rejected");
+
+        // Assert
+        assert_eq!(error, "dictionary name must not be empty");
+    }
+
+    #[tokio::test]
+    async fn when_updating_dictionary_then_timestamp_and_entry_source_name_update() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+        let created = service
+            .create_dictionary(dictionary_payload("Old Name"))
+            .await
+            .expect("create should succeed");
+        service
+            .create_dictionary_entry(&created.id, entry_payload("天气很好"))
+            .await
+            .expect("entry create should succeed");
+
+        // Act
+        let updated = service
+            .update_dictionary(UpdateDictionaryPayload {
+                id: created.id.clone(),
+                name: "New Name".to_string(),
+                url: Some("https://example.com/new".to_string()),
+            })
+            .await
+            .expect("update should succeed");
+        let entry = service
+            .entry_of_word("天气很好")
+            .await
+            .expect("lookup should succeed")
+            .expect("entry should exist");
+
+        // Assert
+        assert_eq!(updated.name, "New Name");
+        assert!(updated.modified_on > created.modified_on);
+        assert_eq!(entry.definitions[0].source_dictionary_name, "New Name");
+    }
+
+    #[tokio::test]
+    async fn when_deleting_dictionary_then_file_and_reloaded_entry_are_removed() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let dictionaries_dir = temp.path().join("dictionaries");
+        let service = test_service(dictionaries_dir.clone());
+        let created = service
+            .create_dictionary(dictionary_payload("Temporary Words"))
+            .await
+            .expect("create should succeed");
+        let path = local::dictionary_file_path(&dictionaries_dir, &created.id);
+
+        // Act
+        service
+            .delete_dictionary(&created.id)
+            .await
+            .expect("delete should succeed");
+        let dictionaries = service
+            .list_dictionaries()
+            .await
+            .expect("list should succeed");
+        let reloaded = test_service(dictionaries_dir)
+            .list_dictionaries()
+            .await
+            .expect("reload should succeed");
+
+        // Assert
+        assert_eq!(dictionaries.len(), 1);
+        assert!(!path.exists());
+        assert_eq!(reloaded.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn when_updating_or_deleting_unknown_dictionary_then_commands_return_errors() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+
+        // Act
+        let update = service
+            .update_dictionary(UpdateDictionaryPayload {
+                id: "missing".to_string(),
+                name: "Name".to_string(),
+                url: None,
+            })
+            .await;
+        let delete = service.delete_dictionary("missing").await;
+
+        // Assert
+        assert_eq!(
+            update,
+            Err("local dictionary not found: missing".to_string())
+        );
+        assert_eq!(
+            delete,
+            Err("local dictionary not found: missing".to_string())
+        );
+    }
+
+    #[tokio::test]
+    async fn when_creating_entries_then_success_duplicate_and_invalid_statuses_are_reported() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+        let dictionary = service
+            .create_dictionary(dictionary_payload("Words"))
+            .await
+            .expect("create should succeed");
+
+        // Act
+        let first = service
+            .create_dictionary_entry(&dictionary.id, entry_payload("天气很好"))
+            .await
+            .expect("create entry should succeed");
+        let duplicate = service
+            .create_dictionary_entry(&dictionary.id, entry_payload("天气很好"))
+            .await
+            .expect("duplicate create should return a status");
+        let invalid = service
+            .create_dictionary_entry(
+                &dictionary.id,
+                CreateDictionaryEntryPayload {
+                    simplified: " ".to_string(),
+                    ..entry_payload("天气很好")
+                },
+            )
+            .await
+            .expect("invalid create should return a status");
+
+        // Assert
+        assert_eq!(first.status, DictionaryEntryStatus::Success);
+        assert_eq!(duplicate.status, DictionaryEntryStatus::Duplicate);
+        assert_eq!(invalid.status, DictionaryEntryStatus::Error);
+    }
+
+    #[tokio::test]
+    async fn when_creating_entry_in_missing_dictionary_then_error_status_is_returned() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+
+        // Act
+        let result = service
+            .create_dictionary_entry("missing", entry_payload("新词"))
+            .await
+            .expect("missing dictionary should return a status");
+
+        // Assert
+        assert_eq!(result.status, DictionaryEntryStatus::Error);
+    }
+
+    #[tokio::test]
+    async fn when_entry_is_created_then_uuid_file_and_reloaded_search_match() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let dictionaries_dir = temp.path().join("dictionaries");
+        let service = test_service(dictionaries_dir.clone());
+        let dictionary = service
+            .create_dictionary(dictionary_payload("Words"))
+            .await
+            .expect("create should succeed");
+        service
+            .create_dictionary_entry(&dictionary.id, entry_payload("天气很好"))
+            .await
+            .expect("entry create should succeed");
+
+        // Act
+        let entry = service
+            .entry_of_word("天气很好")
+            .await
+            .expect("lookup should succeed")
+            .expect("entry should exist");
+        let file: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(local::dictionary_file_path(
+                &dictionaries_dir,
+                &dictionary.id,
+            ))
+            .expect("file should exist"),
+        )
+        .expect("file should be JSON");
+        let reloaded = test_service(dictionaries_dir)
+            .search("天气很好", &specific_options(&dictionary.id))
+            .await
+            .expect("search should succeed");
+
+        // Assert
+        assert!(Uuid::parse_str(&entry.id).is_ok());
+        assert_eq!(file["rawEntries"][0]["id"], entry.id);
+        assert_eq!(reloaded, vec![entry]);
+    }
+
+    #[tokio::test]
+    async fn when_updating_entry_then_success_duplicate_and_missing_statuses_are_reported() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+        let dictionary = service
+            .create_dictionary(dictionary_payload("Words"))
+            .await
+            .expect("create should succeed");
+        service
+            .create_dictionary_entry(&dictionary.id, entry_payload("天气很好"))
+            .await
+            .expect("first entry should be created");
+        service
+            .create_dictionary_entry(&dictionary.id, entry_payload("你好世界"))
+            .await
+            .expect("second entry should be created");
+        let entry = service
+            .entry_of_word("天气很好")
+            .await
+            .expect("lookup should succeed")
+            .expect("entry should exist");
+
+        // Act
+        let updated = service
+            .update_dictionary_entry(&dictionary.id, &entry.id, entry_payload("天气真好"))
+            .await
+            .expect("update should return a status");
+        let duplicate = service
+            .update_dictionary_entry(&dictionary.id, &entry.id, entry_payload("你好世界"))
+            .await
+            .expect("duplicate update should return a status");
+        let missing = service
+            .update_dictionary_entry(&dictionary.id, "missing", entry_payload("新词"))
+            .await
+            .expect("missing update should return a status");
+
+        // Assert
+        assert_eq!(updated.status, DictionaryEntryStatus::Success);
+        assert_eq!(duplicate.status, DictionaryEntryStatus::Duplicate);
+        assert_eq!(missing.status, DictionaryEntryStatus::Error);
+    }
+
+    #[tokio::test]
+    async fn when_entry_is_updated_then_old_word_is_removed_and_new_word_is_searchable() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+        let dictionary = service
+            .create_dictionary(dictionary_payload("Words"))
+            .await
+            .expect("create should succeed");
+        service
+            .create_dictionary_entry(&dictionary.id, entry_payload("天气很好"))
+            .await
+            .expect("entry should be created");
+        let entry = service
+            .entry_of_word("天气很好")
+            .await
+            .expect("lookup should succeed")
+            .expect("entry should exist");
+
+        // Act
+        service
+            .update_dictionary_entry(&dictionary.id, &entry.id, entry_payload("天气真好"))
+            .await
+            .expect("update should succeed");
+        let entries = service
+            .search(
+                "",
+                &DictionarySearchOptions {
+                    space: DictionarySearchSpace::Specific,
+                    dictionary_id: Some(dictionary.id.clone()),
+                    offset: 0,
+                    limit: 10,
+                },
+            )
+            .await
+            .expect("search should succeed");
+        let new_entry = service
+            .entry_of_word("天气真好")
+            .await
+            .expect("lookup should succeed")
+            .expect("updated entry should exist");
+
+        // Assert
+        assert_eq!(
+            entries
+                .iter()
+                .map(|entry| entry.simplified.as_str())
+                .collect::<Vec<_>>(),
+            vec!["天气真好"]
+        );
+        assert_eq!(new_entry.id, entry.id);
+    }
+
+    #[tokio::test]
+    async fn when_entry_is_deleted_then_lookup_file_and_reloaded_search_are_empty() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let dictionaries_dir = temp.path().join("dictionaries");
+        let service = test_service(dictionaries_dir.clone());
+        let dictionary = service
+            .create_dictionary(dictionary_payload("Words"))
+            .await
+            .expect("create should succeed");
+        service
+            .create_dictionary_entry(&dictionary.id, entry_payload("天气很好"))
+            .await
+            .expect("entry should be created");
+        let entry = service
+            .entry_of_word("天气很好")
+            .await
+            .expect("lookup should succeed")
+            .expect("entry should exist");
+
+        // Act
+        service
+            .delete_dictionary_entry(&dictionary.id, &entry.id)
+            .await
+            .expect("delete should succeed");
+        let entries = service
+            .search("", &specific_options(&dictionary.id))
+            .await
+            .expect("search should succeed");
+        let reloaded = test_service(dictionaries_dir)
+            .search("", &specific_options(&dictionary.id))
+            .await
+            .expect("search should succeed");
+        let file: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(local::dictionary_file_path(
+                &temp.path().join("dictionaries"),
+                &dictionary.id,
+            ))
+            .expect("file should exist"),
+        )
+        .expect("file should be JSON");
+
+        // Assert
+        assert!(entries.is_empty());
+        assert!(reloaded.is_empty());
+        assert_eq!(file["rawEntries"], serde_json::json!([]));
+    }
+
+    #[tokio::test]
+    async fn when_deleting_unknown_entry_then_command_returns_an_error() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+        let dictionary = service
+            .create_dictionary(dictionary_payload("Words"))
+            .await
+            .expect("create should succeed");
+
+        // Act
+        let missing_entry = service
+            .delete_dictionary_entry(&dictionary.id, "missing")
+            .await;
+        let missing_dictionary = service.delete_dictionary_entry("missing", "missing").await;
+
+        // Assert
+        assert_eq!(
+            missing_entry,
+            Err("dictionary entry not found: missing".to_string())
+        );
+        assert_eq!(
+            missing_dictionary,
+            Err("local dictionary not found: missing".to_string())
+        );
+    }
+
+    #[tokio::test]
+    async fn when_searching_all_dictionaries_then_results_merge_default_and_local_definitions() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = fixture_service_with_local(&temp);
+
+        // Act
+        let results = service
+            .search("你好", &all_dictionaries_options())
+            .await
+            .expect("search should succeed");
+        let local_definition = results[0]
+            .definitions
+            .last()
+            .expect("merged entry should have definitions");
+
+        // Assert
+        assert_eq!(results[0].definitions.len(), 3);
+        assert_eq!(local_definition.source_dictionary_name, "My Words");
+        assert_eq!(local_definition.dictionary_type, DictionaryType::Custom);
+    }
+
+    #[tokio::test]
+    async fn when_searching_specific_local_dictionary_then_only_local_results_are_returned() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = fixture_service_with_local(&temp);
+
+        // Act
+        let results = service
+            .search("你好", &specific_options("local-favorites"))
+            .await
+            .expect("search should succeed");
+        let unknown = service
+            .search("你好", &specific_options("missing"))
+            .await
+            .expect("unknown dictionary search should succeed");
+
+        // Assert
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].definitions.len(), 1);
+        assert!(unknown.is_empty());
+    }
+
+    #[tokio::test]
+    async fn when_searching_empty_query_then_selected_dictionary_entries_are_listed_and_paginated()
+    {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = fixture_service_with_local(&temp);
+
+        // Act
+        let all = service
+            .search("", &specific_options("local-favorites"))
+            .await
+            .expect("search should succeed");
+        let page = service
+            .search(
+                "",
+                &DictionarySearchOptions {
+                    space: DictionarySearchSpace::Specific,
+                    dictionary_id: Some("local-favorites".to_string()),
+                    offset: 1,
+                    limit: 1,
+                },
+            )
+            .await
+            .expect("paged search should succeed");
+
+        // Assert
+        assert_eq!(
+            all.iter()
+                .map(|entry| entry.simplified.as_str())
+                .collect::<Vec<_>>(),
+            vec!["天气很好", "你好", "自定义词"]
+        );
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].simplified, "你好");
     }
 }

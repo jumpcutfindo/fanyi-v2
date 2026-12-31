@@ -28,17 +28,24 @@ headers.
 
 ## Manual Tauri native OCR verification
 
-Automated Rust tests cover fixture OCR, result mapping, and fake-engine
-lifecycle behavior. For a real desktop smoke (Windows, isolated dev data):
+Automated Rust tests cover fixture OCR, result mapping, fake-engine lifecycle
+behavior, and dictionary-backed `segmented_text`/translations. For a real
+desktop smoke (Windows, isolated dev data):
 
 - Run `pnpm setup:rust` once (or let `pnpm check:rust` provision). Start the
   Tauri host with `pnpm --filter fanyi tauri dev`; dev OCR models are
   provisioned from pinned commit/checksums into
   `apps/fanyi/src-tauri/resources/ocr/v6-small`.
-- Trigger a preset screenshot of a safe Chinese sample and confirm OCR returns
-  recognized lines in the translation tab with status `available`. S2-7 still
-  leaves dictionary translations empty, so the tab shows the screenshot and no
-  dictionary words until S2-8.
+- Trigger OCR on a safe Chinese sample (for example the checked-in safe
+  Chinese OCR fixture or pasted/dropped safe Chinese text) and confirm the
+  translation tab shows recognized lines, dictionary words with definitions,
+  and status `available`. The first OCR request builds the dictionary-aware
+  tokenizer in the background; results appear once it completes.
+- Add a local dictionary entry matching a word in the sample (for example
+  `你好世界` with definition `hello world`), rerun OCR on that text, and
+  confirm the segmented word is kept together and the local definition/source
+  appears in the translation tab. Update or delete the entry and confirm the
+  next OCR run reflects the change.
 - Confirm Tauri spawns no `fanyi_ocr`/Python child process, test the
   missing-model error path by pointing the resources directory at missing
   models, record latency and binary/model size, and quit to confirm
@@ -48,10 +55,11 @@ lifecycle behavior. For a real desktop smoke (Windows, isolated dev data):
 
 ## Manual Tauri dictionary verification
 
-Automated Rust tests cover CEDICT parsing, pinyin/definition conversion,
-links, lookup fallback, expected search results, and error paths; Vitest
-covers the renderer facade. For a real desktop smoke (Windows, isolated dev
-data):
+Automated Rust tests cover CEDICT parsing, local JSON loading/validation,
+CRUD persistence, pinyin/definition conversion, links, lookup fallback,
+expected search results, OCR segmentation/translations, and error paths;
+Vitest covers the renderer facade. For a real desktop smoke (Windows,
+isolated dev data):
 
 - Start the Tauri host with `pnpm --filter fanyi tauri dev` (dev reads
   `apps/fanyi/public/cedict_ts.u8`; production resolves the bundled
@@ -61,8 +69,17 @@ data):
   `ni hao`, `nǐ hǎo`) and confirm results render; select an entry to open the
   read-only entry view. Numeric pinyin queries such as `ni3 hao3` produce no
   results because entries are stored with tone marks. Selecting the default
-  dictionary filters to it; local dictionary CRUD remains unavailable until
-  S2-8.
+  dictionary filters to it.
+- Create a local dictionary with the plus button, edit its name/URL, add,
+  update, and delete an entry, then select that local dictionary and confirm
+  search shows only its entries. Confirm updates and deletes are reflected
+  immediately in search and lookup and that the dictionary file is written as
+  pretty camelCase JSON at `<app_data_dir>/dictionaries/<id>.json` (dev:
+  `fanyi-dev`). Restart the app and confirm the dictionary and entries reload.
+- Place an existing compatible local dictionary JSON in the isolated
+  `fanyi-dev/dictionaries` directory, restart, and confirm it loads; place a
+  corrupt JSON file there as well and confirm it is skipped with a log message
+  while the app and valid dictionaries still load.
 - Confirm Tauri spawns no `fanyi_ocr`/Python child process and only the
   isolated `fanyi-dev` data directory is used; never touch production
   `%APPDATA%/fanyi`.

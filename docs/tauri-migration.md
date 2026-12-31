@@ -71,23 +71,29 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   `resources` directory; production reads them from `resource_dir()` under
   `ocr/v6-small`. Status flows through `get_ocr_status` and
   `ocr-status-changed` (`startup`/`available`/`unavailable`/`shutdown`);
+  `services/translator.rs` composes OCR with the dictionary service without
+  coupling them: `TranslatorService` owns `recognize_and_translate`, and
   `perform_ocr_with_screenshot` takes raw PNG bytes as the invoke body and
-  returns `OcrResponse` with empty `translations`/`segmented_text` until
-  S2-8. See [adr/0005-native-ocr.md](./adr/0005-native-ocr.md).
-- Dictionary core is read-only CEDICT in `services/dictionary/` (S2-7):
-  lazy, thread-safe, background-started load from `../public/cedict_ts.u8` in
-  dev or `resource_dir()/cedict_ts.u8` in production (bundled via
-  `tauri.conf.json`); missing/corrupt files return clear errors. Pinyin
-  conversion uses `pinyin_pro` 3.29.4 and search uses `frizbee` Smith-Waterman
-  fuzzy matching over normalized traditional, simplified, pinyin, and
-  definition fields, covered by expected-result fixtures; behavior is recorded in
-  [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md)
+  returns `OcrResponse` whose `ocrResult.segmented_text` comes from the
+  dictionary-aware `jieba-rs` tokenizer and whose `translations` are typed
+  `DictionaryEntry` values from default and local dictionary lookup. See
+  [adr/0005-native-ocr.md](./adr/0005-native-ocr.md).
+- Dictionary core in `services/dictionary/` (S2-7/S2-8): lazy, thread-safe,
+  background-started CEDICT load from `../public/cedict_ts.u8` in dev or
+  `resource_dir()/cedict_ts.u8` in production (bundled via `tauri.conf.json`);
+  missing/corrupt CEDICT files return clear errors. Local dictionaries load
+  from `<app_data_dir>/dictionaries/*.json` (dev uses `fanyi-dev`); invalid
+  files are logged and skipped, and local CRUD persists pretty camelCase JSON
+  with RFC 3339 timestamps. Pinyin conversion uses `pinyin_pro` 3.29.4, search
+  uses `frizbee` Smith-Waterman fuzzy matching over normalized traditional,
+  simplified, pinyin, and definition fields, and segmentation uses
+  `jieba-rs` 0.12.1 (MIT) with embedded jieba words plus dictionary headwords.
+  Behavior is recorded in [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md)
   (`space: "specific"` with `dictionaryId: "default"` searches the default
-  dictionary, and numeric pinyin queries such as `ni3 hao3` do not match
-  converted pinyin). The facade revives dictionary dates to `Date`;
-  `get_dictionaries`, `search_dictionaries`, and `get_dictionary_entry_of_word`
-  are wired, while local dictionary CRUD stays unimplemented and OCR
-  translations/segmentation stay empty until S2-8.
+  dictionary, local ids search only that local dictionary, unknown ids return
+  `[]`, and numeric pinyin queries such as `ni3 hao3` do not match converted
+  pinyin). The facade revives dictionary dates to `Date` for list, create, and
+  update responses; all dictionary and entry CRUD commands are wired.
 - Native OCR build inputs and model payloads are provisioned outside Cargo by
   `scripts/provision-rust.mjs` (pinned MNN prebuilt + libclang + PP-OCRv6
   small models, verified by SHA-256; native tools cache under

@@ -1,0 +1,37 @@
+{
+  "id": "local-favorites",
+  "name": "My Words",
+  "rawEntries": [
+    {
+      "id": "entry-weather",
+      "simplified": "天气很好",
+      "traditional": "天氣很好",
+      "pinyin": "tian1 qi4 hen3 hao3",
+      "definitions": "great weather/nice day"
+    },
+    {
+      "id": "entry-hello",
+      "simplified": "你好",
+      "traditional": "你好",
+      "pinyin": "ni3 hao3",
+      "definitions": "hello from local"
+    },
+    {
+      "id": "entry-custom",
+      "simplified": "自定义词",
+      "traditional": "自定義詞",
+      "pinyin": "zi4 ding4 yi4 ci2",
+      "definitions": "custom word 见 你 [ni3]/test"
+    },
+    {
+      "id": "entry-variant",
+      "simplified": "变体",
+      "traditional": "變體",
+      "pinyin": "bian4 ti3",
+      "definitions": "variant of 變體|变体[bian4 ti3]"
+    }
+  ],
+  "url": "https://example.com/words",
+  "createdOn": "2026-01-01T00:00:00.000Z",
+  "modifiedOn": "2026-01-02T00:00:00.000Z"
+}
