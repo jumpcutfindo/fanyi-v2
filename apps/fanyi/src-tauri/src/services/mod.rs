@@ -1,3 +1,4 @@
+pub mod dictionary;
 pub mod keybinds;
 pub mod ocr;
 pub mod preferences;

@@ -51,6 +51,10 @@ Run `pnpm setup:rust` after changing `scripts/provision-rust.mjs`, or just
 `.cargo/config.toml` points `MNN_LIB_DIR`, `MNN_INCLUDE_DIR`, and
 `LIBCLANG_PATH` at the cache.
 
+The dictionary core reads the tracked `apps/fanyi/public/cedict_ts.u8` in dev;
+production bundles it as `resource_dir()/cedict_ts.u8` via
+`src-tauri/tauri.conf.json`.
+
 OCR models are provisioned into `apps/fanyi/src-tauri/resources/ocr/v6-small/`
 (PP-OCRv6 small detection, recognition, and charset; the downloaded payloads
 are gitignored while `README.md` and `SHA256SUMS` stay tracked). Dev reads them

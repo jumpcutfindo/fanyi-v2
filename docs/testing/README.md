@@ -36,15 +36,36 @@ lifecycle behavior. For a real desktop smoke (Windows, isolated dev data):
   provisioned from pinned commit/checksums into
   `apps/fanyi/src-tauri/resources/ocr/v6-small`.
 - Trigger a preset screenshot of a safe Chinese sample and confirm OCR returns
-  recognized lines in the translation tab with status `available`. Since S2-6
-  leaves dictionary translations empty, the tab shows the screenshot and no
-  dictionary words until S2-7/S2-8.
+  recognized lines in the translation tab with status `available`. S2-7 still
+  leaves dictionary translations empty, so the tab shows the screenshot and no
+  dictionary words until S2-8.
 - Confirm Tauri spawns no `fanyi_ocr`/Python child process, test the
   missing-model error path by pointing the resources directory at missing
   models, record latency and binary/model size, and quit to confirm
   `cleanup_before_exit` drains in-flight OCR and exits cleanly.
 - Verify only the isolated `fanyi-dev` app data directory is used; never touch
   production `%APPDATA%/fanyi`.
+
+## Manual Tauri dictionary verification
+
+Automated Rust tests cover CEDICT parsing, pinyin/definition conversion,
+links, lookup fallback, expected search results, and error paths; Vitest
+covers the renderer facade. For a real desktop smoke (Windows, isolated dev
+data):
+
+- Start the Tauri host with `pnpm --filter fanyi tauri dev` (dev reads
+  `apps/fanyi/public/cedict_ts.u8`; production resolves the bundled
+  `resource_dir()/cedict_ts.u8`). Open the Dictionaries page and confirm
+  `Default (CEDICT)` appears with 117392 words.
+- Search safe Chinese, English, and pinyin terms (for example `你好`, `hello`,
+  `ni hao`, `nǐ hǎo`) and confirm results render; select an entry to open the
+  read-only entry view. Numeric pinyin queries such as `ni3 hao3` produce no
+  results because entries are stored with tone marks. Selecting the default
+  dictionary filters to it; local dictionary CRUD remains unavailable until
+  S2-8.
+- Confirm Tauri spawns no `fanyi_ocr`/Python child process and only the
+  isolated `fanyi-dev` data directory is used; never touch production
+  `%APPDATA%/fanyi`.
 
 ## Manual package verification
 

@@ -27,6 +27,7 @@
     "active": true,
     "targets": ["nsis"],
     "resources": {
+      "../public/cedict_ts.u8": "cedict_ts.u8",
       "resources/ocr/THIRD-PARTY-NOTICES.md": "ocr/THIRD-PARTY-NOTICES.md",
       "resources/ocr/LICENSE-APACHE-2.0.txt": "ocr/LICENSE-APACHE-2.0.txt",
       "resources/ocr/v6-small/PP-OCRv6_small_det.mnn": "ocr/v6-small/PP-OCRv6_small_det.mnn",
