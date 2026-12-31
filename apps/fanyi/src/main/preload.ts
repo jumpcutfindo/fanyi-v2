@@ -60,7 +60,9 @@ contextBridge.exposeInMainWorld('api', {
   getScreenshotSources: (): Promise<ScreenshotSource[]> =>
     ipcRenderer.invoke('get-screenshot-sources'),
 
-  addScreenshotPreset: (preset: AddScreenshotPresetPayload): Promise<void> =>
+  addScreenshotPreset: (
+    preset: AddScreenshotPresetPayload
+  ): Promise<CustomScreenshotPreset> =>
     ipcRenderer.invoke('add-screenshot-preset', preset),
   getScreenshotPresets: (): Promise<CustomScreenshotPreset[]> =>
     ipcRenderer.invoke('get-screenshot-presets'),

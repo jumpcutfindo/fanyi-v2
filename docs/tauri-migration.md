@@ -100,12 +100,17 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   the Rust CI jobs (Linux and Windows) green. `pnpm check:rust` runs the
   provisioning script before fmt/clippy/test.
 - Screenshot captures stay at xcap's native resolution and store crop rectangles
-  in native source pixels. Source ids are xcap-native (`screen:<monitor id>`
-  and `window:<native window id>`) and resolve against the current xcap source
-  list; a missing source is an error with no fallback. Old Electron source ids
-  and 2560x1440 crop coordinates are intentionally not migrated, so those
-  presets must be re-pointed and re-cropped if used. xcap's Linux build
-  dependencies are listed in the Rust CI job.
+  in native source pixels. Screen source ids use the stable display name
+  (`screen:name:<device name>`, falling back to `screen:<native id>` when no
+  name is available) so persisted presets survive Windows `HMONITOR` handle
+  changes; macOS keeps its native display id. Window source ids use the
+  session-scoped `window:<native window id>`. Preview captures accept only
+  screenshot options, so unsaved presets do not need persisted metadata.
+  Missing or stale sources surface a capture error with retry/edit guidance
+  instead of a silent fallback. Old Electron source ids and 2560x1440 crop
+  coordinates are intentionally not migrated, so those presets must be
+  re-pointed and re-cropped if used. xcap's Linux build dependencies are
+  listed in the Rust CI job.
 - Windows keeps xcap's default GDI capture backend. Reported window dimensions
   can differ slightly from the captured PNG (a few pixels from window borders),
   and GPU-composited windows may capture only their chrome; xcap's optional

@@ -52,8 +52,15 @@ describe('presets service', () => {
         keybind: 'Ctrl+S',
       };
 
-      await addScreenshotPreset(newPresetPayload);
+      const created = await addScreenshotPreset(newPresetPayload);
 
+      expect(created).toEqual(
+        expect.objectContaining({
+          name: 'Test Preset',
+          keybind: 'Ctrl+S',
+          options: newPresetPayload.options,
+        })
+      );
       expect(keybinds.registerKeybind).toHaveBeenCalledWith(
         'Preset Test Preset',
         'Ctrl+S',

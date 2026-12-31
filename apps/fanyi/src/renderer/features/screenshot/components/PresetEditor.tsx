@@ -64,6 +64,9 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
     reset,
   } = useForm<CustomScreenshotPreset>({
     defaultValues: initialValues ?? {
+      name: '',
+      description: '',
+      type: 'custom',
       options: {
         type: 'screen',
         sourceId: '',
@@ -104,22 +107,22 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
   const onSubmit = (data: CustomScreenshotPreset) => {
     if (mode === 'create') {
       addScreenshotPreset(data, {
-        onSuccess: () => {
+        onSuccess: (createdPreset) => {
           setSidebarState({ state: 'manager' });
-          toast.success(`Preset "${data.name}" created`);
+          toast.success(`Preset "${createdPreset.name}" created`);
 
           setPreviewTab(
             {
               title: 'Preview',
               type: 'preview',
-              activePreset: data,
+              activePreset: createdPreset,
             },
             {
               setActive: true,
             }
           );
 
-          reset(data, { keepDirty: false });
+          reset(createdPreset, { keepDirty: false });
         },
         onError: (error) => {
           toast.error(presetErrorMessage(error, 'Failed to create preset'));

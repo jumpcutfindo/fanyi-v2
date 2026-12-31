@@ -16,10 +16,12 @@ type StoreType = {
 
 const presetStore = new Store<StoreType>({ name: 'presets' });
 
-export async function addScreenshotPreset(preset: AddScreenshotPresetPayload) {
+export async function addScreenshotPreset(
+  preset: AddScreenshotPresetPayload
+): Promise<CustomScreenshotPreset> {
   const presets = await getScreenshotPresets();
 
-  const newPreset = {
+  const newPreset: CustomScreenshotPreset = {
     id: uuidv4(),
     ...preset,
   };
@@ -27,6 +29,8 @@ export async function addScreenshotPreset(preset: AddScreenshotPresetPayload) {
   presetStore.set('presets', [...presets, newPreset]);
 
   registerPresetKeybind(newPreset);
+
+  return newPreset;
 }
 
 export async function getScreenshotPresets(): Promise<

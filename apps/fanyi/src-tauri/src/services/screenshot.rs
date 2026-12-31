@@ -6,9 +6,7 @@ use serde::Serialize;
 use tauri::ipc::Response;
 use xcap::{Monitor, Window};
 
-use crate::services::presets::{
-    Crop, CustomScreenshotPreset, ScreenshotOptions, ScreenshotSourceType,
-};
+use crate::services::presets::{Crop, ScreenshotOptions, ScreenshotSourceType};
 
 const SCREEN_NOT_FOUND: &str = "No screen found to capture.";
 const WINDOW_NOT_FOUND: &str = "No window found to capture.";
@@ -40,9 +38,9 @@ pub async fn list_sources() -> Result<Vec<ScreenshotSource>, String> {
     run_blocking(list_sources_blocking).await
 }
 
-/// Captures, crops, and PNG-encodes a screenshot for a preset.
-pub async fn capture_preset(preset: &CustomScreenshotPreset) -> Result<Vec<u8>, String> {
-    let options = preset.options.clone();
+/// Captures, crops, and PNG-encodes a screenshot for the supplied options.
+pub async fn capture_options(options: &ScreenshotOptions) -> Result<Vec<u8>, String> {
+    let options = options.clone();
     run_blocking(move || capture_options_blocking(&options)).await
 }
 
@@ -61,20 +59,39 @@ where
     .map_err(|error| format!("screenshot task failed: {error}"))?
 }
 
-/// Formats an xcap-native source identifier (`screen:<id>` or `window:<id>`).
+/// Formats a stable screen identifier from the display device name, falling
+/// back to the native xcap monitor id when no name is available. Windows
+/// `HMONITOR` values and Linux XRandR ids are session handles and must not be
+/// persisted. macOS ids are CGDirectDisplayIDs and remain stable across reuse.
 #[must_use]
-fn source_id(source_type: ScreenshotSourceType, native_id: u32) -> String {
-    let prefix = match source_type {
-        ScreenshotSourceType::Screen => "screen",
-        ScreenshotSourceType::Window => "window",
-    };
-    format!("{prefix}:{native_id}")
+fn screen_source_id(name: Option<&str>, native_id: u32) -> String {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = name;
+        format!("screen:{native_id}")
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    match name.and_then(trimmed_name) {
+        Some(name) => format!("screen:name:{name}"),
+        None => format!("screen:{native_id}"),
+    }
 }
 
-/// Matches an exact xcap-native identifier; legacy or suffixed forms do not match.
+fn screen_source_key(monitor: &Monitor) -> Option<String> {
+    let native_id = monitor.id().ok()?;
+    Some(screen_source_id(monitor.name().ok().as_deref(), native_id))
+}
+
+/// Formats a window identifier from its session-native xcap window id.
 #[must_use]
-fn source_matches(source_type: ScreenshotSourceType, native_id: u32, requested_id: &str) -> bool {
-    source_id(source_type, native_id) == requested_id
+fn window_source_id(native_id: u32) -> String {
+    format!("window:{native_id}")
+}
+
+#[must_use]
+fn window_matches(native_id: u32, requested_id: &str) -> bool {
+    window_source_id(native_id) == requested_id
 }
 
 fn trimmed_name(name: &str) -> Option<String> {
@@ -158,7 +175,7 @@ fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, String> {
     let monitors =
         Monitor::all().map_err(|error| format!("failed to enumerate screens: {error}"))?;
     for (index, monitor) in monitors.iter().enumerate() {
-        let Ok(native_id) = monitor.id() else {
+        let Some(id) = screen_source_key(monitor) else {
             continue;
         };
         let Ok(width) = monitor.width() else {
@@ -178,7 +195,7 @@ fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, String> {
             .unwrap_or_else(|| format!("Screen {}", index + 1));
         sources.push(ScreenshotSource {
             source_type: ScreenshotSourceType::Screen,
-            id: source_id(ScreenshotSourceType::Screen, native_id),
+            id,
             name,
             size: SourceSize { width, height },
         });
@@ -208,7 +225,7 @@ fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, String> {
         };
         window_sources.push(ScreenshotSource {
             source_type: ScreenshotSourceType::Window,
-            id: source_id(ScreenshotSourceType::Window, native_id),
+            id: window_source_id(native_id),
             name,
             size: SourceSize { width, height },
         });
@@ -227,11 +244,9 @@ fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, String> {
 fn capture_screen(requested_id: &str) -> Result<RgbaImage, String> {
     let monitors =
         Monitor::all().map_err(|error| format!("failed to enumerate screens: {error}"))?;
-    let monitor = monitors.into_iter().find(|monitor| {
-        monitor.id().is_ok_and(|native_id| {
-            source_matches(ScreenshotSourceType::Screen, native_id, requested_id)
-        })
-    });
+    let monitor = monitors
+        .into_iter()
+        .find(|monitor| screen_source_key(monitor).as_deref() == Some(requested_id));
     let Some(monitor) = monitor else {
         return Err(SCREEN_NOT_FOUND.to_string());
     };
@@ -247,9 +262,9 @@ fn capture_window(requested_id: &str) -> Result<RgbaImage, String> {
         .into_iter()
         .filter(|window| !window.is_minimized().unwrap_or(false))
         .find(|window| {
-            window.id().is_ok_and(|native_id| {
-                source_matches(ScreenshotSourceType::Window, native_id, requested_id)
-            })
+            window
+                .id()
+                .is_ok_and(|native_id| window_matches(native_id, requested_id))
         });
     let Some(window) = window else {
         return Err(WINDOW_NOT_FOUND.to_string());
@@ -275,19 +290,19 @@ pub async fn get_screenshot_sources() -> Result<Vec<ScreenshotSource>, String> {
     list_sources().await
 }
 
-/// Captures a screenshot for a preset and returns raw PNG bytes.
+/// Captures a screenshot for the given source/crop options and returns raw PNG
+/// bytes. Taking options directly keeps unsaved preview presets independent of
+/// persisted preset metadata such as `id`.
 #[tauri::command]
-pub async fn take_screenshot_with_preset(
-    preset: CustomScreenshotPreset,
-) -> Result<Response, String> {
-    let bytes = capture_preset(&preset).await?;
+pub async fn take_screenshot_with_options(options: ScreenshotOptions) -> Result<Response, String> {
+    let bytes = capture_options(&options).await?;
     Ok(Response::new(bytes))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{clamp_crop, render_capture, source_matches, PixelRect};
-    use crate::services::presets::{Crop, ScreenshotSourceType};
+    use super::{clamp_crop, render_capture, screen_source_id, window_matches, PixelRect};
+    use crate::services::presets::Crop;
     use image::{ImageFormat, Rgba, RgbaImage};
 
     fn pixel(red: u8, green: u8, blue: u8) -> Rgba<u8> {
@@ -441,18 +456,27 @@ mod tests {
         assert!(before_left_edge_error.contains("does not intersect"));
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[test]
-    fn when_matching_sources_then_only_exact_xcap_ids_match() {
-        assert!(source_matches(ScreenshotSourceType::Screen, 7, "screen:7"));
-        assert!(source_matches(
-            ScreenshotSourceType::Window,
-            4242,
-            "window:4242"
-        ));
-        assert!(!source_matches(
-            ScreenshotSourceType::Screen,
-            7,
-            "screen:7:0"
-        ));
+    fn when_formatting_a_screen_source_then_the_display_name_is_preferred_over_the_native_handle() {
+        assert_eq!(
+            screen_source_id(Some("\\\\.\\DISPLAY1"), 7),
+            "screen:name:\\\\.\\DISPLAY1"
+        );
+        assert_eq!(screen_source_id(Some("  "), 7), "screen:7");
+        assert_eq!(screen_source_id(None, 7), "screen:7");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn when_formatting_a_macos_screen_source_then_the_display_id_is_used() {
+        assert_eq!(screen_source_id(Some("Display #1"), 7), "screen:7");
+    }
+
+    #[test]
+    fn when_matching_window_sources_then_only_exact_native_ids_match() {
+        assert!(window_matches(4242, "window:4242"));
+        assert!(!window_matches(4242, "window:4242:0"));
+        assert!(!window_matches(4242, "screen:4242"));
     }
 }

@@ -305,7 +305,7 @@ pub async fn add_screenshot_preset(
     stores: State<'_, Stores>,
     keybinds: State<'_, KeybindService>,
     preset: AddScreenshotPresetPayload,
-) -> Result<(), String> {
+) -> Result<CustomScreenshotPreset, String> {
     let mut presets = read_presets(&stores.presets)?;
     let created = add_preset(&mut presets, preset);
     register_preset_keybind(&app, &keybinds, &created)?;
@@ -318,7 +318,7 @@ pub async fn add_screenshot_preset(
         }
         return Err(error);
     }
-    Ok(())
+    Ok(created)
 }
 
 #[tauri::command]

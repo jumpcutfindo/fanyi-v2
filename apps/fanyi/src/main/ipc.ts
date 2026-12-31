@@ -65,7 +65,7 @@ export function registerIpcHandlers() {
 
   ipcMain.handle('add-screenshot-preset', async (_event, preset) => {
     try {
-      await addScreenshotPreset(preset);
+      return await addScreenshotPreset(preset);
     } catch (error) {
       logger.error('Failed to add screenshot preset', error);
       throw error;

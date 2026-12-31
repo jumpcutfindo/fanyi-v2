@@ -29,7 +29,9 @@ interface Window {
     onOcrStatusChanged: (listener: (status: OcrStatus) => void) => () => void;
     performOcrWithScreenshot: (buffer: Buffer) => Promise<OcrResponse>;
 
-    addScreenshotPreset: (preset: AddScreenshotPresetPayload) => Promise<void>;
+    addScreenshotPreset: (
+      preset: AddScreenshotPresetPayload
+    ) => Promise<CustomScreenshotPreset>;
     getScreenshotPresets: () => Promise<CustomScreenshotPreset[]>;
     updateScreenshotPreset: (preset: CustomScreenshotPreset) => Promise<void>;
     deleteScreenshotPreset: (id: string) => Promise<void>;
