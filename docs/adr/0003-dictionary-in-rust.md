@@ -72,9 +72,11 @@ Keep the dictionary engine in `src-tauri/src/services/dictionary/`
   plus every dictionary headword (traditional and simplified, default and
   local) with a frequency boost so dictionary words win over conflicting
   embedded multi-character entries. Added local words call `add_word`
-  incrementally; removals make the next segmentation rebuild. In
-  `perform_ocr_with_screenshot`, concatenate recognized item texts, store the
-  segmented tokens in `ocrResult.segmented_text`, and fill strongly typed
+  incrementally; removals make the next segmentation rebuild.
+  `services/translator.rs` composes the OCR and dictionary services without
+  coupling them: its `TranslatorService` and `perform_ocr_with_screenshot`
+  command concatenate recognized item texts, store the segmented tokens in
+  `ocrResult.segmented_text`, and fill strongly typed
   `translations: Vec<DictionaryEntry>` from dictionary lookup across default
   and local dictionaries. There is no Python OCR process or `entry_change`
   IPC in the Tauri flow.

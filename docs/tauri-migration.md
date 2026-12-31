@@ -71,6 +71,8 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   `resources` directory; production reads them from `resource_dir()` under
   `ocr/v6-small`. Status flows through `get_ocr_status` and
   `ocr-status-changed` (`startup`/`available`/`unavailable`/`shutdown`);
+  `services/translator.rs` composes OCR with the dictionary service without
+  coupling them: `TranslatorService` owns `recognize_and_translate`, and
   `perform_ocr_with_screenshot` takes raw PNG bytes as the invoke body and
   returns `OcrResponse` whose `ocrResult.segmented_text` comes from the
   dictionary-aware `jieba-rs` tokenizer and whose `translations` are typed

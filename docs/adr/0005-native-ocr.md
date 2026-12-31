@@ -43,11 +43,12 @@ Latin-script languages including Finnish.
   Result<OcrResult, String>`) and an `MnnOcrEngine` implementation wrapping
   `ocr-rs`. Results map text, confidence, and polygon points (or the bbox
   corners when points are absent) into the existing `OcrResult` /
-  `OcrResultItem` shape in original image pixels. `perform_ocr_with_screenshot`
-  concatenates recognized item texts, segments them with the dictionary-aware
-  `jieba-rs` tokenizer, and fills `segmented_text` plus strongly typed
-  `Vec<DictionaryEntry>` translations from dictionary lookup across default
-  and local dictionaries (see ADR 0003).
+  `OcrResultItem` shape in original image pixels. OCR stays independent of
+  dictionary types; `services/translator.rs` composes it with the dictionary
+  service: `perform_ocr_with_screenshot` concatenates recognized item texts,
+  segments them with the dictionary-aware `jieba-rs` tokenizer, and fills
+  `segmented_text` plus strongly typed `Vec<DictionaryEntry>` translations
+  from dictionary lookup across default and local dictionaries (see ADR 0003).
 - `OcrService` owns the managed lifecycle: statuses `startup`, `available`,
   `unavailable`, `shutdown`; background/lazy engine initialization via
   `spawn_blocking`; retry on the next request after a failed initialization;
