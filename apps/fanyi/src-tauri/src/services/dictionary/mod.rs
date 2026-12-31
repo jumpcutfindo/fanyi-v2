@@ -2137,8 +2137,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn when_creating_entries_then_success_duplicate_invalid_and_missing_statuses_are_reported(
-    ) {
+    async fn when_creating_entries_then_success_duplicate_and_invalid_statuses_are_reported() {
         // Arrange
         let temp = TestDirectory::new();
         let service = test_service(temp.path().join("dictionaries"));
@@ -2166,16 +2165,27 @@ mod tests {
             )
             .await
             .expect("invalid create should return a status");
-        let missing = service
-            .create_dictionary_entry("missing", entry_payload("新词"))
-            .await
-            .expect("missing dictionary should return a status");
 
         // Assert
         assert_eq!(first.status, DictionaryEntryStatus::Success);
         assert_eq!(duplicate.status, DictionaryEntryStatus::Duplicate);
         assert_eq!(invalid.status, DictionaryEntryStatus::Error);
-        assert_eq!(missing.status, DictionaryEntryStatus::Error);
+    }
+
+    #[tokio::test]
+    async fn when_creating_entry_in_missing_dictionary_then_error_status_is_returned() {
+        // Arrange
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+
+        // Act
+        let result = service
+            .create_dictionary_entry("missing", entry_payload("新词"))
+            .await
+            .expect("missing dictionary should return a status");
+
+        // Assert
+        assert_eq!(result.status, DictionaryEntryStatus::Error);
     }
 
     #[tokio::test]
