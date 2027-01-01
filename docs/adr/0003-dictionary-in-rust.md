@@ -14,7 +14,7 @@ per-dictionary JSON files under `<app_data_dir>/dictionaries`.
 
 ## Decision
 
-Keep the dictionary engine in `src-tauri/src/services/dictionary/`
+Keep the dictionary engine in `src/tauri/src/services/dictionary/`
 (`mod.rs`, `local.rs`, `pinyin.rs`, `search.rs`, `tokenizer.rs`).
 
 - Parse `cedict_ts.u8` lines (`traditional simplified [pinyin] /definitions/`),

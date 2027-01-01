@@ -66,4 +66,4 @@ macOS packaging is not configured yet; the Windows NSIS installer is the active 
 ## Third-Party Notices
 
 Third-party component attribution and license notices are in
-[`apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md`](apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md).
+[`src/tauri/resources/THIRD-PARTY-NOTICES.md`](src/tauri/resources/THIRD-PARTY-NOTICES.md).

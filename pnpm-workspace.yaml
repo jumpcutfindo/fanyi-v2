@@ -1,12 +1,9 @@
-packages:
-  - "apps/*"
-
 # Approve the install scripts of these dependencies so pnpm runs them.
 # pnpm 11+ blocks unreviewed build scripts by default (strictDepBuilds:
 # true), so each native/tool package with a postinstall must be listed here.
 allowBuilds:
   # native binding for Tailwind CSS 4; without it the build fails
-  "@tailwindcss/oxide": true
+  '@tailwindcss/oxide': true
   # installs the platform-specific esbuild binary
   esbuild: true
   # native resolver binding for eslint-import-resolver-typescript

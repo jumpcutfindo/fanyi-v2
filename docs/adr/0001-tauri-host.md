@@ -12,7 +12,7 @@ native process for filesystem, shortcuts, capture, OCR, and dictionary work.
 ## Decision
 
 - Keep the React 19 renderer, TanStack Query, Zustand, and existing UI code.
-- Host the app with Tauri 2: the Rust core in `apps/fanyi/src-tauri` owns
+- Host the app with Tauri 2: the Rust core in `src/tauri` owns
   window/lifecycle, commands and events, screenshots, OCR, dictionaries,
   preferences/presets, shortcuts, and external links.
 - Expose the renderer contract through the `window.api` facade in

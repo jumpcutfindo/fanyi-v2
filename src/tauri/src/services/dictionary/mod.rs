@@ -848,11 +848,11 @@ fn load_store(path: &Path, dictionaries_dir: &Path) -> Result<DictionaryStore, S
 }
 
 /// Builds the managed dictionary service and resolves the CEDICT location:
-/// manifest `../public` in dev, `resource_dir()/cedict_ts.u8` in production.
+/// manifest `../../public` in dev, `resource_dir()/cedict_ts.u8` in production.
 /// Local dictionaries live under `<app_data_dir>/dictionaries`.
 pub fn create_service(app: &AppHandle) -> Result<DictionaryService, String> {
     let path = if tauri::is_dev() {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../public/cedict_ts.u8")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../public/cedict_ts.u8")
     } else {
         app.path()
             .resource_dir()
@@ -1298,8 +1298,10 @@ mod tests {
     fn real_dictionary() -> &'static DictionaryCore {
         static REAL: OnceLock<DictionaryCore> = OnceLock::new();
         REAL.get_or_init(|| {
-            load_dictionary(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../public/cedict_ts.u8"))
-                .expect("real CEDICT should load")
+            load_dictionary(
+                &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../public/cedict_ts.u8"),
+            )
+            .expect("real CEDICT should load")
         })
     }
 
@@ -1627,7 +1629,7 @@ mod tests {
         // Arrange
         let temp = TestDirectory::new();
         let service = DictionaryService::new(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../public/cedict_ts.u8"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../public/cedict_ts.u8"),
             temp.path().join("dictionaries"),
         );
 

@@ -26,15 +26,15 @@ and `clippy`).
 
 ## Tauri and native OCR prerequisites
 
-The Tauri host is in `apps/fanyi/src-tauri`. Native OCR (`ocr-rs` 2.4.1 + MNN)
-needs:
+The Tauri host is in `src/tauri` and is discovered by the Tauri CLI from the
+repository root. Native OCR (`ocr-rs` 2.4.1 + MNN) needs:
 
 - Node 24 (`node scripts/provision-rust.mjs`) and `tar` (bsdtar on Windows).
 - Network access once to download the pinned MNN prebuilt archive, the pinned
   `libclang` wheel on Windows, and the pinned PP-OCRv6 small model files. All
   are verified by SHA-256; native tools cache in the gitignored
-  `apps/fanyi/src-tauri/.rust-deps/` and model payloads in the gitignored
-  `apps/fanyi/src-tauri/resources/ocr/v6-small/`.
+  `src/tauri/.rust-deps/` and model payloads in the gitignored
+  `src/tauri/resources/ocr/v6-small/`.
 - On Linux: `libclang-dev` (CI installs it) plus the Tauri/X11 system packages
   listed in `.github/workflows/main.yml`.
 - On Windows: MSVC Build Tools; no system LLVM install is required because the
@@ -49,42 +49,41 @@ Run `pnpm setup:rust` after changing `scripts/provision-rust.mjs`, or just
 `.cargo/config.toml` points `MNN_LIB_DIR`, `MNN_INCLUDE_DIR`, and
 `LIBCLANG_PATH` at the cache.
 
-The dictionary core reads the tracked `apps/fanyi/public/cedict_ts.u8` in dev;
+The dictionary core reads the tracked `public/cedict_ts.u8` in dev;
 production bundles it as `resource_dir()/cedict_ts.u8` via
-`src-tauri/tauri.conf.json`. Local dictionaries are JSON files under
+`src/tauri/tauri.conf.json`. Local dictionaries are JSON files under
 `<app_data_dir>/dictionaries/<id>.json` (dev uses the isolated `fanyi-dev`
 directory). OCR segmentation uses `jieba-rs` 0.12.1 (default-dict feature)
 with a tokenizer built lazily in a blocking task from the embedded jieba
 dictionary plus the default and local dictionary headwords.
 
-OCR models are provisioned into `apps/fanyi/src-tauri/resources/ocr/v6-small/`
+OCR models are provisioned into `src/tauri/resources/ocr/v6-small/`
 (PP-OCRv6 small detection, recognition, and charset; the downloaded payloads
 are gitignored while `README.md` and `SHA256SUMS` stay tracked). Dev reads them
 from that manifest path; production resolves them from Tauri's resource
 directory, which bundles only the three model/charset files. Third-party
 notices and license texts are tracked at
-`apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md` and
-`apps/fanyi/src-tauri/resources/licenses/` and ship at the install root. See
+`src/tauri/resources/THIRD-PARTY-NOTICES.md` and
+`src/tauri/resources/licenses/` and ship at the install root. See
 [packaging.md](./packaging.md) for the installer, resource layout, and
 verification steps.
 
 ## Main commands
 
-Run from the repository root. The full script list lives in `package.json` and
-`apps/fanyi/package.json`.
+Run from the repository root. The full script list lives in `package.json`.
 
-- `pnpm install` — install the workspace.
+- `pnpm install` — install dependencies.
 - `pnpm dev` — provision native OCR inputs, then start the Tauri app + Vite.
-- `pnpm dev:tauri` — start the Tauri app without provisioning first.
+- `pnpm tauri dev` — start the Tauri app without provisioning first.
 - `pnpm setup:rust` — provision pinned MNN prebuilt, libclang, and OCR models.
 - `pnpm check` — full JS/TS validation gate; never modifies files and must
   leave a clean tree.
 - `pnpm fix` — apply mechanical lint/format fixes; re-run `pnpm check` after.
 - `pnpm check:rust` — provision native OCR build inputs, then run the Rust gate
-  (`fmt`, `clippy -D warnings`, `test`) for `apps/fanyi/src-tauri`.
+  (`fmt`, `clippy -D warnings`, `test`) for `src/tauri`.
 - `pnpm build` — provision native OCR inputs and build the release Windows NSIS
   installer (slow; see [packaging.md](./packaging.md)).
-- `pnpm build:tauri` — run the Tauri release build without provisioning first.
+- `pnpm tauri build` — run the Tauri release build without provisioning first.
 - `pnpm build:app` — type-check and build the renderer (`dist`) only.
 - `pnpm test` — run the Vitest suite once.
 
@@ -93,7 +92,7 @@ Run from the repository root. The full script list lives in `package.json` and
 - The renderer talks to Rust only through the `window.api` facade in
   `src/renderer/lib/tauri-api.ts`; it is installed unconditionally before React
   renders and must not assume a Node runtime or injected bridge.
-- Add IPC end to end: Rust command/event in `apps/fanyi/src-tauri/src` with
+- Add IPC end to end: Rust command/event in `src/tauri/src` with
   registration in `lib.rs`, a typed method on the facade, shared types in
   `src/shared/types/*`, and a React Query hook for the renderer. Binary
   payloads (screenshots, OCR input) cross as `ArrayBuffer`/`Uint8Array` or

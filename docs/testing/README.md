@@ -1,9 +1,8 @@
 # Testing and validation
 
 This page covers testing rules and the verification procedures that automation
-does not. Validation gates, commands, and CI definitions live in `package.json`,
-the app package manifests, and `.github/workflows/main.yml`; this page does not
-duplicate them.
+does not. Validation gates, commands, and CI definitions live in `package.json`
+and `.github/workflows/main.yml`; this page does not duplicate them.
 
 ## Testing rules for AI
 
@@ -33,9 +32,9 @@ behavior, and dictionary-backed `segmented_text`/translations. For a real
 desktop smoke (Windows, isolated dev data):
 
 - Run `pnpm setup:rust` once (or let `pnpm check:rust` / `pnpm dev` provision).
-  Start the app with `pnpm dev` (or `pnpm --filter fanyi tauri dev`); dev OCR
-  models are provisioned from pinned commit/checksums into
-  `apps/fanyi/src-tauri/resources/ocr/v6-small`.
+  Start the app with `pnpm dev` (or `pnpm tauri dev`); dev OCR models are
+  provisioned from pinned commit/checksums into
+  `src/tauri/resources/ocr/v6-small`.
 - Trigger OCR on a safe Chinese sample (for example the checked-in safe
   Chinese OCR fixture or pasted/dropped safe Chinese text) and confirm the
   translation tab shows recognized lines, dictionary words with definitions,
@@ -62,8 +61,8 @@ expected search results, OCR segmentation/translations, and error paths;
 Vitest covers the renderer facade. For a real desktop smoke (Windows,
 isolated dev data):
 
-- Start the app with `pnpm dev` (dev reads `apps/fanyi/public/cedict_ts.u8`;
-  production resolves the bundled `resource_dir()/cedict_ts.u8`). Open the
+- Start the app with `pnpm dev` (dev reads `public/cedict_ts.u8`; production
+  resolves the bundled `resource_dir()/cedict_ts.u8`). Open the
   Dictionaries page and confirm `Default (CEDICT)` appears with 117392 words.
 - Search safe Chinese, English, and pinyin terms (for example `你好`, `hello`,
   `ni hao`, `nǐ hǎo`) and confirm results render; select an entry to open the
@@ -92,9 +91,9 @@ sizes, and notices.
 
 Tauri Windows NSIS:
 
-- Run `pnpm setup:rust` once, then `pnpm --filter fanyi tauri build` (or
-  `pnpm build` to provision first); confirm the installer is produced at
-  `apps/fanyi/src-tauri/target/release/bundle/nsis/Fanyi_<version>_x64-setup.exe`.
+- Run `pnpm setup:rust` once, then `pnpm tauri build` (or `pnpm build` to
+  provision first); confirm the installer is produced at
+  `src/tauri/target/release/bundle/nsis/Fanyi_<version>_x64-setup.exe`.
   `7z l <installer>` should list `fanyi.exe`, `cedict_ts.u8`,
   `THIRD-PARTY-NOTICES.md`, `licenses/*`, `ocr/v6-small/*`, and
   `uninstall.exe`, with no README/SHA256SUMS, external OCR binary, or runtime

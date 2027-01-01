@@ -24,7 +24,7 @@ Latin-script languages including Finnish.
   prebuilt runtime and the PP-OCRv6 small detection model, recognition model,
   and charset (`PP-OCRv6_small_det.mnn`, `PP-OCRv6_small_rec.mnn`,
   `ppocr_keys_v6_small.txt`) provisioned under
-  `apps/fanyi/src-tauri/resources/ocr/v6-small/`. The model payloads are not
+  `src/tauri/resources/ocr/v6-small/`. The model payloads are not
   committed; `scripts/provision-rust.mjs` downloads them from a pinned
   `ocr-rs` v2.4.1 commit and verifies their SHA-256 values, while checksums,
   notices, and licensing metadata stay tracked in git.
@@ -62,7 +62,7 @@ Latin-script languages including Finnish.
   - `scripts/provision-rust.mjs` downloads the zibo-chen/MNN-Prebuilds
     prebuilt archive, verifies its pinned SHA-256, prepares static libraries,
     and extracts it into the gitignored
-    `apps/fanyi/src-tauri/.rust-deps/mnn`.
+    `src/tauri/.rust-deps/mnn`.
   - On Windows the prebuilt MNN static library uses the static MSVC CRT
     (`/MT`). The crate enables `+crt-static` for Windows targets and `cc`
     compiles the `ocr-rs` wrapper with `/MT` as well, so the linker no longer
@@ -78,7 +78,7 @@ Latin-script languages including Finnish.
     fmt/clippy/test.
 - **Licensing:** `ocr-rs`, MNN, and the PaddleOCR models/charsets are
   Apache-2.0. Consolidated attribution and license texts live in
-  `apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md` and
+  `src/tauri/resources/THIRD-PARTY-NOTICES.md` and
   `resources/licenses/` (Apache-2.0 plus the MIT licenses for `jieba-rs`,
   `pinyin_pro`, and `frizbee`), with model checksums in
   `resources/ocr/v6-small/` and packaging details in
@@ -97,7 +97,7 @@ Latin-script languages including Finnish.
   for the pinned MNN archive (and libclang on Windows), or a warm
   `.rust-deps` cache, plus Node and `tar` (bsdtar on Windows). Linux CI uses
   `libclang-dev`; Windows Rust CI runs the same provisioning script.
-- Model payloads in `apps/fanyi/src-tauri/resources/ocr/v6-small/` are
+- Model payloads in `src/tauri/resources/ocr/v6-small/` are
   downloaded at provision time from a pinned commit with pinned SHA-256 values;
   checksums, README, notices, and licenses remain tracked. Tauri's
   `bundle.resources` maps only the runtime model files plus the root

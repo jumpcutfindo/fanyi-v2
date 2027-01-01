@@ -5,16 +5,17 @@ Guides AI agents working in this repository.
 ## Project
 
 Fanyi is a desktop app (Tauri 2 + React 19 + TypeScript + Vite) for
-translating on-screen Chinese text to English. It is a pnpm workspace with a
-single app:
+translating on-screen Chinese text to English. The repository root is the app,
+with one `src/` tree:
 
-- `apps/fanyi` — React renderer in `src/renderer`, shared types and query hooks
-  in `src/shared`, and the Rust/Tauri host in `src-tauri`. The Rust core owns
-  window/lifecycle, shortcuts, screenshot capture, native in-process OCR
-  (`ocr-rs` + MNN with bundled PP-OCRv6 small models), CEDICT and local
-  dictionaries with `jieba-rs` segmentation, preferences/presets, and all
-  privileged work. The renderer talks to it through the `window.api` facade in
+- `src/renderer` — React UI and the `window.api` facade in
   `src/renderer/lib/tauri-api.ts` backed by Tauri commands and events.
+- `src/shared` — shared types and query hooks.
+- `src/tauri` — Rust/Tauri host (Cargo crate, Tauri config, capabilities,
+  resources, and tests). The Rust core owns window/lifecycle, shortcuts,
+  screenshot capture, native in-process OCR (`ocr-rs` + MNN with bundled
+  PP-OCRv6 small models), CEDICT and local dictionaries with `jieba-rs`
+  segmentation, preferences/presets, and all privileged work.
 
 Start at [docs/README.md](docs/README.md) for the map of docs; the rules below
 are the non-negotiables.
@@ -27,7 +28,7 @@ are the non-negotiables.
    empty).
 2. `pnpm fix` — run first when the change is mechanical (formatting/lint); it
    rewrites files, so re-run `pnpm check` afterwards.
-3. `pnpm check:rust` — required whenever `apps/fanyi/src-tauri` changes. It
+3. `pnpm check:rust` — required whenever `src/tauri` changes. It
    provisions pinned MNN/libclang inputs and PP-OCRv6 model payloads
    automatically (see [docs/development.md](docs/development.md)); the Rust CI
    jobs cover Linux and Windows.
@@ -58,10 +59,9 @@ at [docs/rust/README.md](docs/rust/README.md); keep the project gates
 ## Safety and repository rules
 
 - Do not edit generated or ignored output: `dist`, `node_modules`,
-  `apps/fanyi/src-tauri/target`, `apps/fanyi/src-tauri/gen`,
-  `apps/fanyi/src-tauri/.rust-deps`, downloaded OCR model payloads under
-  `src-tauri/resources/ocr/v6-small/`, or installer output under
-  `src-tauri/target/release/bundle`.
+  `src/tauri/target`, `src/tauri/gen`, `src/tauri/.rust-deps`, downloaded OCR
+  model payloads under `src/tauri/resources/ocr/v6-small/`, or installer output
+  under `src/tauri/target/release/bundle`.
 - Do not manually edit lockfiles (`pnpm-lock.yaml`, `Cargo.lock`); regenerate
   them with the project tooling and commit lockfile changes when dependencies
   change.

@@ -4,8 +4,8 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -25,20 +25,14 @@ import { fileURLToPath } from 'node:url';
  *    checksums and third-party notice metadata stay tracked)
  *
  * Native build inputs land under the gitignored
- * apps/fanyi/src-tauri/.rust-deps tree where the repo-root .cargo/config.toml
+ * src/tauri/.rust-deps tree where the repo-root .cargo/config.toml
  * points MNN_LIB_DIR, MNN_INCLUDE_DIR, and LIBCLANG_PATH. Re-running is cheap
  * and idempotent.
  */
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDirectory, '..');
-const rustDepsDirectory = join(
-  repoRoot,
-  'apps',
-  'fanyi',
-  'src-tauri',
-  '.rust-deps'
-);
+const rustDepsDirectory = join(repoRoot, 'src', 'tauri', '.rust-deps');
 const downloadsDirectory = join(rustDepsDirectory, 'downloads');
 const mnnDirectory = join(rustDepsDirectory, 'mnn');
 const libclangDirectory = join(rustDepsDirectory, 'libclang');
@@ -50,23 +44,19 @@ const MNN_PREBUILT_BASE_URL =
 const MNN_ASSETS = {
   'win32-x64': {
     archive: 'mnn-dev-windows-x86_64.zip',
-    sha256:
-      '24166165d7451423aef3ebe6694651bad117bcdfc32261652b8f8275961ab91a',
+    sha256: '24166165d7451423aef3ebe6694651bad117bcdfc32261652b8f8275961ab91a',
   },
   'linux-x64': {
     archive: 'mnn-dev-linux-x86_64.tar.gz',
-    sha256:
-      '0692b88f2a4caa4c1a3793bf93c84317e1f999e515102c91ddc278aa18b2a4df',
+    sha256: '0692b88f2a4caa4c1a3793bf93c84317e1f999e515102c91ddc278aa18b2a4df',
   },
   'darwin-x64': {
     archive: 'mnn-dev-macos-universal.tar.gz',
-    sha256:
-      '61e0f340b062cae44d0995610c90ad46b9609839f02854b61f4164ea91698bbd',
+    sha256: '61e0f340b062cae44d0995610c90ad46b9609839f02854b61f4164ea91698bbd',
   },
   'darwin-arm64': {
     archive: 'mnn-dev-macos-universal.tar.gz',
-    sha256:
-      '61e0f340b062cae44d0995610c90ad46b9609839f02854b61f4164ea91698bbd',
+    sha256: '61e0f340b062cae44d0995610c90ad46b9609839f02854b61f4164ea91698bbd',
   },
 };
 
@@ -81,9 +71,8 @@ const LIBCLANG_WHEEL_SHA256 =
 // (d7d4e4f...). SHA-256 values mirror resources/ocr/v6-small/SHA256SUMS.
 const OCR_MODELS_DIRECTORY = join(
   repoRoot,
-  'apps',
-  'fanyi',
-  'src-tauri',
+  'src',
+  'tauri',
   'resources',
   'ocr',
   'v6-small'
@@ -93,18 +82,15 @@ const OCR_MODEL_BASE_URL =
 const OCR_MODELS = [
   {
     fileName: 'PP-OCRv6_small_det.mnn',
-    sha256:
-      '2c6277abbbddb4c77a790f4650cdd7f8ab33512db38fac372ed5471538070619',
+    sha256: '2c6277abbbddb4c77a790f4650cdd7f8ab33512db38fac372ed5471538070619',
   },
   {
     fileName: 'PP-OCRv6_small_rec.mnn',
-    sha256:
-      'ed59cc294fe2d564bd64f929b5356b70abd0977f99e7e60e3b08cfeef4ef72be',
+    sha256: 'ed59cc294fe2d564bd64f929b5356b70abd0977f99e7e60e3b08cfeef4ef72be',
   },
   {
     fileName: 'ppocr_keys_v6_small.txt',
-    sha256:
-      'b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d',
+    sha256: 'b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d',
   },
 ];
 
@@ -181,7 +167,9 @@ function findExtractedRoot(stagingDirectory) {
   ) {
     return stagingDirectory;
   }
-  throw new Error(`Could not find include/lib in archive at ${stagingDirectory}`);
+  throw new Error(
+    `Could not find include/lib in archive at ${stagingDirectory}`
+  );
 }
 
 async function ensureMnnPrebuilt() {
@@ -265,11 +253,7 @@ async function ensureLibclangWindows() {
 
   const wheelName = LIBCLANG_WHEEL_URL.split('/').pop();
   const wheelPath = join(downloadsDirectory, wheelName);
-  await downloadVerified(
-    LIBCLANG_WHEEL_URL,
-    wheelPath,
-    LIBCLANG_WHEEL_SHA256
-  );
+  await downloadVerified(LIBCLANG_WHEEL_URL, wheelPath, LIBCLANG_WHEEL_SHA256);
 
   const stagingDirectory = join(
     rustDepsDirectory,
@@ -311,9 +295,7 @@ function findLibclangInDirectory(directory) {
     if (process.platform === 'darwin') {
       return name === 'libclang.dylib';
     }
-    return /^libclang(?:-\d+(?:\.\d+)*)?\.so(?:\.\d+(?:\.\d+)*)?$/.test(
-      name
-    );
+    return /^libclang(?:-\d+(?:\.\d+)*)?\.so(?:\.\d+(?:\.\d+)*)?$/.test(name);
   });
   if (names.length === 0) {
     return undefined;
@@ -375,7 +357,8 @@ function systemLibclangSearchDirectories() {
 }
 
 function ensureLibclangUnix() {
-  const fileName = process.platform === 'darwin' ? 'libclang.dylib' : 'libclang.so';
+  const fileName =
+    process.platform === 'darwin' ? 'libclang.dylib' : 'libclang.so';
   const destination = join(libclangDirectory, fileName);
   if (existsSync(destination)) {
     return;
