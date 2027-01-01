@@ -59,9 +59,12 @@ recorded in [adr/0001-tauri-host.md](./adr/0001-tauri-host.md),
 
 - `tauri-plugin-single-instance` is registered before every other plugin; a
   second launch restores, shows, and focuses the existing `main` window.
-- The main window is configured in `tauri.conf.json` with native decorations
-  (`1024x768`). The renderer's header strip uses `data-tauri-drag-region` for
-  dragging.
+- The main window (`1024x768`) uses the renderer's header strip as its title
+  bar. Base config disables native decorations (keeping the undecorated shadow)
+  so Windows/Linux draw custom minimize/maximize/close controls; the strip uses
+  `data-tauri-drag-region` for dragging and double-click maximize. macOS
+  overrides the window in `tauri.macos.conf.json` with `titleBarStyle: Overlay`
+  and a hidden title so native traffic lights sit over the same strip.
 - Tauri plugins: single-instance, store, opener, and global-shortcut.
 - Quit cleanup runs from `RunEvent::ExitRequested` behind a once-only
   `AtomicBool` guard: it calls `api.prevent_exit()`, awaits
@@ -94,9 +97,11 @@ recorded in [adr/0001-tauri-host.md](./adr/0001-tauri-host.md),
 
 - Capabilities are minimal and per-window:
   `src/tauri/capabilities/default.json` grants `core:default`,
-  `core:event:default`, and `core:window:allow-start-dragging` only. No
-  `shell:*`, `fs:*`, `store:*`, `global-shortcut:*`, or `opener:*` capability
-  is exposed to the frontend.
+  `core:event:default`, and the window permissions needed by the custom
+  titlebar (`allow-start-dragging`, `allow-minimize`, `allow-toggle-maximize`,
+  `allow-close`, `allow-internal-toggle-maximize`) only. No `shell:*`, `fs:*`,
+  `store:*`, `global-shortcut:*`, or `opener:*` capability is exposed to the
+  frontend.
 - Privileged work stays in Rust: store writes, filesystem access, shortcuts,
   screenshots, OCR, and opening links. `open_external_link` accepts only
   absolute `http`/`https` URLs; everything else is rejected before reaching the
