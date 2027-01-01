@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CustomScreenshotPreset,
+  ScreenshotErrorCode,
   ScreenshotSource,
 } from '@shared/types/screenshot';
 import { PreviewTabContent } from '@renderer/features/screenshot/components/PreviewTabContent';
@@ -73,9 +74,10 @@ describe('PreviewTabContent source recovery', () => {
 
   beforeEach(() => {
     useTabStore.setState({ tabs: [], activeTab: null, previewTab: null });
-    getScreenshotWithPreset = vi
-      .fn()
-      .mockRejectedValue('No screen found to capture.');
+    getScreenshotWithPreset = vi.fn().mockRejectedValue({
+      code: ScreenshotErrorCode.ScreenUnavailable,
+      message: 'No screen found to capture.',
+    });
     getScreenshotSources = vi.fn().mockResolvedValue(screenSources);
     updateScreenshotPreset = vi.fn().mockResolvedValue(undefined);
 
@@ -149,9 +151,11 @@ describe('PreviewTabContent source recovery', () => {
   });
 
   it('keeps the generic error UI for failures unrelated to a missing source', async () => {
-    getScreenshotWithPreset.mockRejectedValue(
-      'crop rectangle (0, 0, 10x10) does not intersect the 0x0 captured image'
-    );
+    getScreenshotWithPreset.mockRejectedValue({
+      code: ScreenshotErrorCode.InvalidCrop,
+      message:
+        'crop rectangle (0, 0, 10x10) does not intersect the 0x0 captured image',
+    });
 
     renderPreview(makePreset('screen:0:0'));
 

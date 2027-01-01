@@ -1,5 +1,19 @@
 export type ScreenshotSourceType = 'screen' | 'window';
 
+export enum ScreenshotErrorCode {
+  ScreenUnavailable = 'screen_unavailable',
+  WindowUnavailable = 'window_unavailable',
+  InvalidCrop = 'invalid_crop',
+  CaptureFailed = 'capture_failed',
+  EncodeFailed = 'encode_failed',
+  TaskFailed = 'task_failed',
+}
+
+export interface ScreenshotError {
+  code: ScreenshotErrorCode;
+  message: string;
+}
+
 export interface ScreenshotSource {
   type: ScreenshotSourceType;
   id: string;

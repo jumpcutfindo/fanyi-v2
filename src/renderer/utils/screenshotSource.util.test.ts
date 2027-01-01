@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   getReplacementSources,
   getScreenshotErrorMessage,
+  isScreenshotError,
   isSourceUnavailableError,
   suggestClosestSource,
 } from './screenshotSource.util';
 
 import {
   CustomScreenshotPreset,
+  ScreenshotErrorCode,
   ScreenshotSource,
 } from '@shared/types/screenshot';
 
@@ -56,22 +58,54 @@ function windowPreset(sourceId: string): CustomScreenshotPreset {
 }
 
 describe('screenshot source errors', () => {
-  it('recognizes missing capture sources from string and Error failures', () => {
-    expect(isSourceUnavailableError('No screen found to capture.')).toBe(true);
+  it('recognizes missing capture sources by structured error code', () => {
     expect(
-      isSourceUnavailableError(new Error('No window found to capture.'))
+      isSourceUnavailableError({
+        code: ScreenshotErrorCode.ScreenUnavailable,
+        message: 'No screen found to capture.',
+      })
     ).toBe(true);
     expect(
-      isSourceUnavailableError(
-        'crop rectangle (0, 0, 10x10) does not intersect the 0x0 captured image'
-      )
+      isSourceUnavailableError({
+        code: ScreenshotErrorCode.WindowUnavailable,
+        message: 'No window found to capture.',
+      })
+    ).toBe(true);
+    expect(
+      isSourceUnavailableError({
+        code: ScreenshotErrorCode.InvalidCrop,
+        message: 'crop rectangle does not intersect the image',
+      })
     ).toBe(false);
+    expect(isSourceUnavailableError('No screen found to capture.')).toBe(false);
     expect(isSourceUnavailableError(undefined)).toBe(false);
   });
 
+  it('validates the serialized screenshot error shape', () => {
+    expect(
+      isScreenshotError({
+        code: ScreenshotErrorCode.CaptureFailed,
+        message: 'failed to capture screen',
+      })
+    ).toBe(true);
+    expect(isScreenshotError({ code: 'unknown_code', message: 'failed' })).toBe(
+      false
+    );
+    expect(isScreenshotError({ code: ScreenshotErrorCode.CaptureFailed })).toBe(
+      false
+    );
+    expect(isScreenshotError('failed to capture screen')).toBe(false);
+  });
+
   it('uses a readable fallback for unknown capture errors', () => {
-    expect(getScreenshotErrorMessage('No screen found to capture.')).toBe(
-      'No screen found to capture.'
+    expect(
+      getScreenshotErrorMessage({
+        code: ScreenshotErrorCode.ScreenUnavailable,
+        message: 'No screen found to capture.',
+      })
+    ).toBe('No screen found to capture.');
+    expect(getScreenshotErrorMessage('failed to enumerate screens')).toBe(
+      'failed to enumerate screens'
     );
     expect(getScreenshotErrorMessage(new Error('capture failed'))).toBe(
       'capture failed'

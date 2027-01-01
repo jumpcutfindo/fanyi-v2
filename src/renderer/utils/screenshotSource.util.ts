@@ -1,12 +1,33 @@
 import {
   CustomScreenshotPreset,
+  ScreenshotError,
+  ScreenshotErrorCode,
   ScreenshotSource,
 } from '@shared/types/screenshot';
 
-const SCREEN_NOT_FOUND = 'No screen found to capture.';
-const WINDOW_NOT_FOUND = 'No window found to capture.';
+function isScreenshotErrorCode(value: unknown): value is ScreenshotErrorCode {
+  return (
+    typeof value === 'string' &&
+    (Object.values(ScreenshotErrorCode) as string[]).includes(value)
+  );
+}
+
+export function isScreenshotError(value: unknown): value is ScreenshotError {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const candidate = value as { code?: unknown; message?: unknown };
+  return (
+    isScreenshotErrorCode(candidate.code) &&
+    typeof candidate.message === 'string'
+  );
+}
 
 export function getScreenshotErrorMessage(error: unknown): string {
+  if (isScreenshotError(error)) {
+    return error.message;
+  }
   if (typeof error === 'string') {
     return error;
   }
@@ -17,10 +38,17 @@ export function getScreenshotErrorMessage(error: unknown): string {
 }
 
 export function isSourceUnavailableError(error: unknown): boolean {
-  const message = getScreenshotErrorMessage(error);
-  return (
-    message.includes(SCREEN_NOT_FOUND) || message.includes(WINDOW_NOT_FOUND)
-  );
+  if (!isScreenshotError(error)) {
+    return false;
+  }
+
+  switch (error.code) {
+    case ScreenshotErrorCode.ScreenUnavailable:
+    case ScreenshotErrorCode.WindowUnavailable:
+      return true;
+    default:
+      return false;
+  }
 }
 
 export function getReplacementSources(
