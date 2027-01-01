@@ -28,23 +28,23 @@ process, temp PNG, or idle process shutdown. The decision is recorded in
 - `scripts/provision-rust.mjs` (run by `pnpm setup:rust` and `pnpm
   check:rust`) downloads pinned build inputs and models with SHA-256
   verification:
-  - MNN prebuilt static runtime into gitignored
-    `apps/fanyi/src-tauri/.rust-deps/mnn`, with `.cargo/config.toml` pointing
-    `MNN_LIB_DIR` and `MNN_INCLUDE_DIR` at it. Windows builds use the static
-    MSVC CRT (`+crt-static`) to match MNN and avoid the `LNK4098` mismatch.
+  - MNN prebuilt static runtime into gitignored `src/tauri/.rust-deps/mnn`,
+    with `.cargo/config.toml` pointing `MNN_LIB_DIR` and `MNN_INCLUDE_DIR` at
+    it. Windows builds use the static MSVC CRT (`+crt-static`) to match MNN
+    and avoid the `LNK4098` mismatch.
   - `libclang` for bindgen: pinned PyPI wheel `libclang.dll` on Windows, or
     the system `libclang` (`libclang-dev` on Linux CI). `LIBCLANG_PATH` points
     at the cache.
-  - PP-OCRv6 small model files into
-    `apps/fanyi/src-tauri/resources/ocr/v6-small/` (`*.mnn` and the charset
-    are gitignored; `README.md` and `SHA256SUMS` stay tracked).
-- Dev resolves models from `apps/fanyi/src-tauri/resources`; production reads
-  them from Tauri's `resource_dir()` under `ocr/v6-small/`. `tauri.conf.json`
+  - PP-OCRv6 small model files into `src/tauri/resources/ocr/v6-small/`
+    (`*.mnn` and the charset are gitignored; `README.md` and `SHA256SUMS` stay
+    tracked).
+- Dev resolves models from `src/tauri/resources`; production reads them from
+  Tauri's `resource_dir()` under `ocr/v6-small/`. `src/tauri/tauri.conf.json`
   bundles only the three runtime files, not `README.md`/`SHA256SUMS`.
 - Attribution and license texts for `ocr-rs`, MNN, and the PaddleOCR models
   (Apache-2.0) plus `jieba-rs`, `pinyin_pro`, and `frizbee` (MIT) are tracked
-  in `apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md` and
-  `resources/licenses/` and ship at the install root. See
+  in `src/tauri/resources/THIRD-PARTY-NOTICES.md` and `resources/licenses/`
+  and ship at the install root. See
   [packaging.md](./packaging.md) for the installed layout and sizes.
 
 ## Service lifecycle and commands

@@ -6,17 +6,17 @@ Build from the repository root after `pnpm install` and one provisioning run
 of `pnpm setup:rust` (or let `pnpm check:rust` / `pnpm build` provision):
 
 ```sh
-pnpm --filter fanyi tauri build
+pnpm tauri build
 # or: pnpm build (runs setup:rust first)
 ```
 
-The version comes from `apps/fanyi/src-tauri/tauri.conf.json`; the current
-`2.0.1` build produces:
+The version comes from `src/tauri/tauri.conf.json`; the current `2.0.1` build
+produces:
 
-- `apps/fanyi/src-tauri/target/release/bundle/nsis/Fanyi_2.0.1_x64-setup.exe`
-- `apps/fanyi/src-tauri/target/release/fanyi.exe`
+- `src/tauri/target/release/bundle/nsis/Fanyi_2.0.1_x64-setup.exe`
+- `src/tauri/target/release/fanyi.exe`
 - NSIS sources for inspection under
-  `apps/fanyi/src-tauri/target/release/nsis/x64/` (`installer.nsi`).
+  `src/tauri/target/release/nsis/x64/` (`installer.nsi`).
 
 `tauri.conf.json` configures:
 
@@ -30,7 +30,7 @@ The version comes from `apps/fanyi/src-tauri/tauri.conf.json`; the current
   `/D=<directory>` overrides the install directory; `/S` runs silently for
   automation.
 - Installer and uninstaller icon are `icons/icon.ico`; the icon set in
-  `apps/fanyi/src-tauri/icons/` uses the Fanyi artwork.
+  `src/tauri/icons/` uses the Fanyi artwork.
 - `bundle.windows.webviewInstallMode` is
   `{ "type": "downloadBootstrapper", "silent": true }`. WebView2 is an
   OS-provided evergreen runtime and is not bundled. When the runtime is
@@ -50,18 +50,18 @@ The version comes from `apps/fanyi/src-tauri/tauri.conf.json`; the current
 
 ## Resources
 
-Resources are mapped explicitly in `apps/fanyi/src-tauri/tauri.conf.json`.
-Production code resolves them from Tauri's `resource_dir()`, which on Windows
-is the directory containing the executable.
+Resources are mapped explicitly in `src/tauri/tauri.conf.json`. Production code
+resolves them from Tauri's `resource_dir()`, which on Windows is the directory
+containing the executable.
 
-| Source under `apps/fanyi/` | Installed path |
+| Source under repository root | Installed path |
 | --- | --- |
-| `public/cedict_ts.u8` (mapped from `../public/cedict_ts.u8`) | `cedict_ts.u8` |
-| `src-tauri/resources/THIRD-PARTY-NOTICES.md` | `THIRD-PARTY-NOTICES.md` |
-| `src-tauri/resources/licenses/*` | `licenses/*` |
-| `src-tauri/resources/ocr/v6-small/PP-OCRv6_small_det.mnn` | `ocr/v6-small/PP-OCRv6_small_det.mnn` |
-| `src-tauri/resources/ocr/v6-small/PP-OCRv6_small_rec.mnn` | `ocr/v6-small/PP-OCRv6_small_rec.mnn` |
-| `src-tauri/resources/ocr/v6-small/ppocr_keys_v6_small.txt` | `ocr/v6-small/ppocr_keys_v6_small.txt` |
+| `public/cedict_ts.u8` (mapped from `../../public/cedict_ts.u8` in `src/tauri/tauri.conf.json`) | `cedict_ts.u8` |
+| `src/tauri/resources/THIRD-PARTY-NOTICES.md` | `THIRD-PARTY-NOTICES.md` |
+| `src/tauri/resources/licenses/*` | `licenses/*` |
+| `src/tauri/resources/ocr/v6-small/PP-OCRv6_small_det.mnn` | `ocr/v6-small/PP-OCRv6_small_det.mnn` |
+| `src/tauri/resources/ocr/v6-small/PP-OCRv6_small_rec.mnn` | `ocr/v6-small/PP-OCRv6_small_rec.mnn` |
+| `src/tauri/resources/ocr/v6-small/ppocr_keys_v6_small.txt` | `ocr/v6-small/ppocr_keys_v6_small.txt` |
 
 Installed runtime layout:
 
@@ -89,9 +89,9 @@ SHA-256 verification.
 
 Dev and production resolution:
 
-- CEDICT: dev reads `apps/fanyi/public/cedict_ts.u8`; production reads
+- CEDICT: dev reads `public/cedict_ts.u8`; production reads
   `resource_dir()/cedict_ts.u8`.
-- OCR: dev reads `apps/fanyi/src-tauri/resources`; production reads
+- OCR: dev reads `src/tauri/resources`; production reads
   `resource_dir()/ocr/v6-small/` through the model profile.
 - User data: dev uses the isolated `<data_dir>/fanyi-dev`; production uses
   Tauri's `app_data_dir()` (`%APPDATA%\fanyi` on Windows).
@@ -99,8 +99,7 @@ Dev and production resolution:
 
 ## Third-party notices and licenses
 
-Tracked files under `apps/fanyi/src-tauri/resources/` are shipped at the
-install root:
+Tracked files under `src/tauri/resources/` are shipped at the install root:
 
 - `THIRD-PARTY-NOTICES.md` covers the native runtime components: `ocr-rs`
   2.4.1, MNN prebuilt, PaddleOCR PP-OCRv6 small models/charset (all

@@ -12,12 +12,13 @@ recorded in [adr/0001-tauri-host.md](./adr/0001-tauri-host.md),
 
 ## Process and code layout
 
-- `apps/fanyi/src/renderer` — React UI, TanStack Query hooks, Zustand stores,
+- `src/renderer` — React UI, TanStack Query hooks, Zustand stores,
   and the `window.api` facade in `lib/tauri-api.ts`. The facade is installed
   unconditionally before React renders; there is no runtime host switch, Node
   runtime, or injected bridge.
-- `apps/fanyi/src/shared` — types, Zod schemas, and shared query hooks.
-- `apps/fanyi/src-tauri/src` — Rust core:
+- `src/shared` — types, Zod schemas, and shared query hooks.
+- `src/tauri` — Tauri crate (config, capabilities, icons, resources, and Cargo
+  manifest); the Rust core lives under `src/tauri/src`:
   - `lib.rs`, `main.rs`: Tauri builder, plugin registration, commands,
     lifecycle/quit cleanup.
   - `paths.rs`: dev/production app data directory resolution.
@@ -32,10 +33,10 @@ recorded in [adr/0001-tauri-host.md](./adr/0001-tauri-host.md),
   - `services/keybinds.rs`: Rust-owned global shortcut runtime.
   - `services/screenshot.rs`, `services/screenshot_handoff.rs`: xcap capture,
     source enumeration, triggers, and token handoff.
-- `apps/fanyi/public` — static assets and `cedict_ts.u8`.
-- `apps/fanyi/src-tauri/resources` — OCR model metadata/checksums, third-party
-  notices, and license texts; downloaded model payloads live under the
-  gitignored `resources/ocr/v6-small/` files.
+- `public` — static assets and `cedict_ts.u8`.
+- `src/tauri/resources` — OCR model metadata/checksums, third-party notices,
+  and license texts; downloaded model payloads live under the gitignored
+  `resources/ocr/v6-small/` files.
 
 ## IPC and renderer facade
 
@@ -92,7 +93,7 @@ recorded in [adr/0001-tauri-host.md](./adr/0001-tauri-host.md),
 ## Security and capabilities
 
 - Capabilities are minimal and per-window:
-  `apps/fanyi/src-tauri/capabilities/default.json` grants `core:default`,
+  `src/tauri/capabilities/default.json` grants `core:default`,
   `core:event:default`, and `core:window:allow-start-dragging` only. No
   `shell:*`, `fs:*`, `store:*`, `global-shortcut:*`, or `opener:*` capability
   is exposed to the frontend.

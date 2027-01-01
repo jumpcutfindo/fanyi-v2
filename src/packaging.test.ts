@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import tauriConfigJson from '../src-tauri/tauri.conf.json';
+import tauriConfigJson from './tauri/tauri.conf.json';
 
 type TauriConfig = {
   bundle: {
@@ -39,7 +39,7 @@ describe('Tauri packaging', () => {
     expect(tauriConfig.bundle.targets).toEqual(['nsis']);
     expect(tauriConfig.bundle.externalBin).toBeUndefined();
     expect(tauriConfig.bundle.resources).toEqual({
-      '../public/cedict_ts.u8': 'cedict_ts.u8',
+      '../../public/cedict_ts.u8': 'cedict_ts.u8',
       'resources/THIRD-PARTY-NOTICES.md': 'THIRD-PARTY-NOTICES.md',
       'resources/licenses/LICENSE-APACHE-2.0.txt':
         'licenses/LICENSE-APACHE-2.0.txt',

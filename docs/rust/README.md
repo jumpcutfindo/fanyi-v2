@@ -2,7 +2,7 @@
 
 BeautifulRust teaches agents to write, review, and port idiomatic Rust. This
 repo vendors the three BeautifulRust Agent Skills for Rust work in
-`apps/fanyi/src-tauri` (the Tauri core; see
+`src/tauri` (the Tauri core; see
 [../architecture.md](../architecture.md)).
 
 The skills live under `.agents/skills/` so OpenCode and other Agent
@@ -37,7 +37,7 @@ config is for reference only and is not enabled in `Cargo.toml`.
 
 ## How this applies here
 
-- Prefer these skills when working on Rust in `apps/fanyi/src-tauri`.
+- Prefer these skills when working on Rust in `src/tauri`.
 - Keep the existing project gates: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`,
   `cargo test`, and `pnpm check:rust`.
 - Apply repo rules over generic advice where they differ: minimal Tauri

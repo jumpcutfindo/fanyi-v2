@@ -1,7 +1,7 @@
 # Dictionaries
 
 Dictionary parsing, search, local dictionary CRUD, and OCR segmentation live
-in the Rust core under `apps/fanyi/src-tauri/src/services/dictionary/`
+in the Rust core under `src/tauri/src/services/dictionary/`
 (`mod.rs`, `local.rs`, `pinyin.rs`, `search.rs`, `tokenizer.rs`). The renderer
 never holds the CEDICT corpus or derived indexes. The decision and detailed
 semantics are recorded in
@@ -15,7 +15,7 @@ semantics are recorded in
 - Convert numeric pinyin to tone-marked CEDICT pinyin in entries and bracketed
   definition tokens with `pinyin_pro` 3.29.4 (`NumToSymbol`).
 - Split definitions on `/` and link CJK runs with UTF-16 offsets.
-- Dev reads `apps/fanyi/public/cedict_ts.u8`; production reads
+- Dev reads `public/cedict_ts.u8`; production reads
   `resource_dir()/cedict_ts.u8` bundled via `tauri.conf.json`. Loading is lazy
   and runs in the background in a blocking task; missing/corrupt CEDICT files
   return clear errors. The default dictionary metadata is `Default (CEDICT)`

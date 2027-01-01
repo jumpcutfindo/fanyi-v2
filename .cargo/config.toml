@@ -1,9 +1,9 @@
 # Pinned native build inputs provisioned by scripts/provision-rust.mjs.
 # cargo resolves relative env values from this file's directory.
 [env]
-MNN_LIB_DIR = { value = "apps/fanyi/src-tauri/.rust-deps/mnn/lib", relative = true }
-MNN_INCLUDE_DIR = { value = "apps/fanyi/src-tauri/.rust-deps/mnn/include", relative = true }
-LIBCLANG_PATH = { value = "apps/fanyi/src-tauri/.rust-deps/libclang", relative = true }
+MNN_LIB_DIR = { value = "src/tauri/.rust-deps/mnn/lib", relative = true }
+MNN_INCLUDE_DIR = { value = "src/tauri/.rust-deps/mnn/include", relative = true }
+LIBCLANG_PATH = { value = "src/tauri/.rust-deps/libclang", relative = true }
 
 # Prebuilt MNN for Windows is built with the static MSVC CRT (/MT). Build the
 # Tauri binary and ocr-rs's C++ wrapper with the same runtime to avoid the

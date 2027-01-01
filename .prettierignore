@@ -1,0 +1,21 @@
+# Ignore artifacts:
+build
+coverage
+pnpm-lock.yaml
+
+# Docs and vendored agent skills are not Prettier-managed:
+docs
+.agents
+
+# Ignore Tauri build artifacts and provisioned inputs:
+src/tauri/target
+src/tauri/gen
+src/tauri/.rust-deps
+src/tauri/resources/ocr/v6-small/*.mnn
+src/tauri/resources/ocr/v6-small/ppocr_keys_v6_small.txt
+
+# Ignore all HTML files:
+**/*.html
+
+**/*.json
+**/*.json5
