@@ -144,7 +144,12 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
 
   return (
     <div className="relative flex h-full w-full flex-col items-center gap-8">
-      <div className="flex h-0 grow items-center justify-center">
+      <div
+        className={cn(
+          'flex h-0 grow items-center justify-center',
+          showMetadataAndButtons && isScreenshotError && 'pb-80'
+        )}
+      >
         {isScreenshotPending ? (
           <Loader2Icon className="animate-spin" />
         ) : isScreenshotError ? (
