@@ -171,4 +171,40 @@ describe('useTabStore', () => {
     expect(useTabStore.getState().previewTab).toBeNull();
     expect(revokeObjectURL).not.toHaveBeenCalled();
   });
+
+  it('updates the preview preset without replacing the active preview tab', () => {
+    const initialPreset = {
+      id: 'preset-1',
+      name: 'Preset',
+      description: '',
+      type: 'custom' as const,
+      options: { type: 'screen' as const, sourceId: 'screen:0:0' },
+    };
+    const updatedPreset = {
+      ...initialPreset,
+      options: {
+        type: 'screen' as const,
+        sourceId: 'screen:name:\\\\.\\DISPLAY1',
+      },
+    };
+
+    useTabStore
+      .getState()
+      .setPreviewTab(
+        { type: 'preview', title: 'Preview', activePreset: initialPreset },
+        { setActive: true }
+      );
+    const previewTabId = useTabStore.getState().previewTab!.id;
+
+    useTabStore.getState().updatePreviewPreset(updatedPreset);
+
+    expect(useTabStore.getState().previewTab).toMatchObject({
+      id: previewTabId,
+      activePreset: updatedPreset,
+    });
+    expect(useTabStore.getState().activeTab).toMatchObject({
+      id: previewTabId,
+      activePreset: updatedPreset,
+    });
+  });
 });

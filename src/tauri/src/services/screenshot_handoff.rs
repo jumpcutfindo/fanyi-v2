@@ -97,7 +97,9 @@ pub async fn trigger_preset(
     app: &AppHandle,
     preset: &CustomScreenshotPreset,
 ) -> Result<(), String> {
-    let png = capture_options(&preset.options).await?;
+    let png = capture_options(&preset.options)
+        .await
+        .map_err(|error| error.to_string())?;
     let token = app.state::<TriggeredScreenshots>().insert(png);
     let payload = TriggerScreenshotPayload {
         preset_id: preset.id.clone(),

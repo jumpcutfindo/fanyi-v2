@@ -1,3 +1,4 @@
+use std::fmt;
 use std::io::Cursor;
 use std::sync::Mutex;
 
@@ -10,6 +11,67 @@ use crate::services::presets::{Crop, ScreenshotOptions, ScreenshotSourceType};
 
 const SCREEN_NOT_FOUND: &str = "No screen found to capture.";
 const WINDOW_NOT_FOUND: &str = "No window found to capture.";
+
+/// Stable error categories exposed to the renderer alongside a human message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScreenshotErrorCode {
+    ScreenUnavailable,
+    WindowUnavailable,
+    InvalidCrop,
+    CaptureFailed,
+    EncodeFailed,
+    TaskFailed,
+}
+
+/// Serialized capture failure returned by screenshot commands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenshotError {
+    pub code: ScreenshotErrorCode,
+    pub message: String,
+}
+
+impl ScreenshotError {
+    fn new(code: ScreenshotErrorCode, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
+    fn screen_unavailable() -> Self {
+        Self::new(ScreenshotErrorCode::ScreenUnavailable, SCREEN_NOT_FOUND)
+    }
+
+    fn window_unavailable() -> Self {
+        Self::new(ScreenshotErrorCode::WindowUnavailable, WINDOW_NOT_FOUND)
+    }
+
+    fn invalid_crop(message: impl Into<String>) -> Self {
+        Self::new(ScreenshotErrorCode::InvalidCrop, message)
+    }
+
+    fn capture_failed(message: impl Into<String>) -> Self {
+        Self::new(ScreenshotErrorCode::CaptureFailed, message)
+    }
+
+    fn encode_failed(message: impl Into<String>) -> Self {
+        Self::new(ScreenshotErrorCode::EncodeFailed, message)
+    }
+
+    fn task_failed(message: impl Into<String>) -> Self {
+        Self::new(ScreenshotErrorCode::TaskFailed, message)
+    }
+}
+
+impl fmt::Display for ScreenshotError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ScreenshotError {}
 
 /// Shared `ScreenshotSource` renderer shape returned by `get_screenshot_sources`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -34,20 +96,20 @@ pub struct SourceSize {
 static CAPTURE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Enumerates monitors and capturable windows in a blocking worker.
-pub async fn list_sources() -> Result<Vec<ScreenshotSource>, String> {
+pub async fn list_sources() -> Result<Vec<ScreenshotSource>, ScreenshotError> {
     run_blocking(list_sources_blocking).await
 }
 
 /// Captures, crops, and PNG-encodes a screenshot for the supplied options.
-pub async fn capture_options(options: &ScreenshotOptions) -> Result<Vec<u8>, String> {
+pub async fn capture_options(options: &ScreenshotOptions) -> Result<Vec<u8>, ScreenshotError> {
     let options = options.clone();
     run_blocking(move || capture_options_blocking(&options)).await
 }
 
-async fn run_blocking<T, F>(task: F) -> Result<T, String>
+async fn run_blocking<T, F>(task: F) -> Result<T, ScreenshotError>
 where
     T: Send + 'static,
-    F: FnOnce() -> Result<T, String> + Send + 'static,
+    F: FnOnce() -> Result<T, ScreenshotError> + Send + 'static,
 {
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = CAPTURE_LOCK
@@ -56,7 +118,7 @@ where
         task()
     })
     .await
-    .map_err(|error| format!("screenshot task failed: {error}"))?
+    .map_err(|error| ScreenshotError::task_failed(format!("screenshot task failed: {error}")))?
 }
 
 /// Formats a stable screen identifier from the display device name, falling
@@ -114,12 +176,16 @@ struct PixelRect {
 /// Intersects a stored native-pixel crop rectangle with the captured image
 /// bounds. Non-positive sizes and rectangles that miss the image are rejected;
 /// negative origins and oversized edges are clamped to the image.
-fn clamp_crop(crop: &Crop, image_width: u32, image_height: u32) -> Result<PixelRect, String> {
+fn clamp_crop(
+    crop: &Crop,
+    image_width: u32,
+    image_height: u32,
+) -> Result<PixelRect, ScreenshotError> {
     if crop.width <= 0 || crop.height <= 0 {
-        return Err(format!(
+        return Err(ScreenshotError::invalid_crop(format!(
             "invalid crop rectangle: width and height must be positive ({}x{})",
             crop.width, crop.height
-        ));
+        )));
     }
 
     let max_x = i64::from(image_width);
@@ -132,10 +198,10 @@ fn clamp_crop(crop: &Crop, image_width: u32, image_height: u32) -> Result<PixelR
     let height = bottom - top;
 
     if width <= 0 || height <= 0 {
-        return Err(format!(
+        return Err(ScreenshotError::invalid_crop(format!(
             "crop rectangle ({}, {}, {}x{}) does not intersect the {image_width}x{image_height} captured image",
             crop.x, crop.y, crop.width, crop.height
-        ));
+        )));
     }
 
     Ok(PixelRect {
@@ -146,22 +212,24 @@ fn clamp_crop(crop: &Crop, image_width: u32, image_height: u32) -> Result<PixelR
     })
 }
 
-fn apply_crop(image: &RgbaImage, crop: &Crop) -> Result<RgbaImage, String> {
+fn apply_crop(image: &RgbaImage, crop: &Crop) -> Result<RgbaImage, ScreenshotError> {
     let rect = clamp_crop(crop, image.width(), image.height())?;
     Ok(imageops::crop_imm(image, rect.x, rect.y, rect.width, rect.height).to_image())
 }
 
-fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, String> {
+fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, ScreenshotError> {
     let mut cursor = Cursor::new(Vec::new());
     image
         .write_to(&mut cursor, ImageFormat::Png)
-        .map_err(|error| format!("failed to encode screenshot PNG: {error}"))?;
+        .map_err(|error| {
+            ScreenshotError::encode_failed(format!("failed to encode screenshot PNG: {error}"))
+        })?;
     Ok(cursor.into_inner())
 }
 
 /// Applies an optional crop in native source pixels and encodes the result as
 /// PNG bytes without resizing.
-fn render_capture(image: RgbaImage, crop: Option<&Crop>) -> Result<Vec<u8>, String> {
+fn render_capture(image: RgbaImage, crop: Option<&Crop>) -> Result<Vec<u8>, ScreenshotError> {
     let rendered = match crop {
         Some(crop) => apply_crop(&image, crop)?,
         None => image,
@@ -169,11 +237,12 @@ fn render_capture(image: RgbaImage, crop: Option<&Crop>) -> Result<Vec<u8>, Stri
     encode_png(&rendered)
 }
 
-fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, String> {
+fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, ScreenshotError> {
     let mut sources = Vec::new();
 
-    let monitors =
-        Monitor::all().map_err(|error| format!("failed to enumerate screens: {error}"))?;
+    let monitors = Monitor::all().map_err(|error| {
+        ScreenshotError::capture_failed(format!("failed to enumerate screens: {error}"))
+    })?;
     for (index, monitor) in monitors.iter().enumerate() {
         let Some(id) = screen_source_key(monitor) else {
             continue;
@@ -201,7 +270,9 @@ fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, String> {
         });
     }
 
-    let windows = Window::all().map_err(|error| format!("failed to enumerate windows: {error}"))?;
+    let windows = Window::all().map_err(|error| {
+        ScreenshotError::capture_failed(format!("failed to enumerate windows: {error}"))
+    })?;
     let mut window_sources = Vec::new();
     for window in windows {
         if window.is_minimized().unwrap_or(false) {
@@ -241,23 +312,26 @@ fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, String> {
     Ok(sources)
 }
 
-fn capture_screen(requested_id: &str) -> Result<RgbaImage, String> {
-    let monitors =
-        Monitor::all().map_err(|error| format!("failed to enumerate screens: {error}"))?;
+fn capture_screen(requested_id: &str) -> Result<RgbaImage, ScreenshotError> {
+    let monitors = Monitor::all().map_err(|error| {
+        ScreenshotError::capture_failed(format!("failed to enumerate screens: {error}"))
+    })?;
     let monitor = monitors
         .into_iter()
         .find(|monitor| screen_source_key(monitor).as_deref() == Some(requested_id));
     let Some(monitor) = monitor else {
-        return Err(SCREEN_NOT_FOUND.to_string());
+        return Err(ScreenshotError::screen_unavailable());
     };
 
-    monitor
-        .capture_image()
-        .map_err(|error| format!("failed to capture screen: {error}"))
+    monitor.capture_image().map_err(|error| {
+        ScreenshotError::capture_failed(format!("failed to capture screen: {error}"))
+    })
 }
 
-fn capture_window(requested_id: &str) -> Result<RgbaImage, String> {
-    let windows = Window::all().map_err(|error| format!("failed to enumerate windows: {error}"))?;
+fn capture_window(requested_id: &str) -> Result<RgbaImage, ScreenshotError> {
+    let windows = Window::all().map_err(|error| {
+        ScreenshotError::capture_failed(format!("failed to enumerate windows: {error}"))
+    })?;
     let window = windows
         .into_iter()
         .filter(|window| !window.is_minimized().unwrap_or(false))
@@ -267,15 +341,15 @@ fn capture_window(requested_id: &str) -> Result<RgbaImage, String> {
                 .is_ok_and(|native_id| window_matches(native_id, requested_id))
         });
     let Some(window) = window else {
-        return Err(WINDOW_NOT_FOUND.to_string());
+        return Err(ScreenshotError::window_unavailable());
     };
 
-    window
-        .capture_image()
-        .map_err(|error| format!("failed to capture window: {error}"))
+    window.capture_image().map_err(|error| {
+        ScreenshotError::capture_failed(format!("failed to capture window: {error}"))
+    })
 }
 
-fn capture_options_blocking(options: &ScreenshotOptions) -> Result<Vec<u8>, String> {
+fn capture_options_blocking(options: &ScreenshotOptions) -> Result<Vec<u8>, ScreenshotError> {
     let captured = match options.source_type {
         ScreenshotSourceType::Screen => capture_screen(&options.source_id)?,
         ScreenshotSourceType::Window => capture_window(&options.source_id)?,
@@ -286,7 +360,7 @@ fn capture_options_blocking(options: &ScreenshotOptions) -> Result<Vec<u8>, Stri
 
 /// Enumerates screens and windows as renderer-facing screenshot sources.
 #[tauri::command]
-pub async fn get_screenshot_sources() -> Result<Vec<ScreenshotSource>, String> {
+pub async fn get_screenshot_sources() -> Result<Vec<ScreenshotSource>, ScreenshotError> {
     list_sources().await
 }
 
@@ -294,14 +368,19 @@ pub async fn get_screenshot_sources() -> Result<Vec<ScreenshotSource>, String> {
 /// bytes. Taking options directly keeps unsaved preview presets independent of
 /// persisted preset metadata such as `id`.
 #[tauri::command]
-pub async fn take_screenshot_with_options(options: ScreenshotOptions) -> Result<Response, String> {
+pub async fn take_screenshot_with_options(
+    options: ScreenshotOptions,
+) -> Result<Response, ScreenshotError> {
     let bytes = capture_options(&options).await?;
     Ok(Response::new(bytes))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{clamp_crop, render_capture, screen_source_id, window_matches, PixelRect};
+    use super::{
+        clamp_crop, render_capture, screen_source_id, window_matches, PixelRect, ScreenshotError,
+        ScreenshotErrorCode,
+    };
     use crate::services::presets::Crop;
     use image::{ImageFormat, Rgba, RgbaImage};
 
@@ -428,8 +507,14 @@ mod tests {
         let negative_height_error =
             clamp_crop(&negative_height, 300, 250).expect_err("negative height should fail");
 
-        assert!(zero_width_error.contains("width and height must be positive"));
-        assert!(negative_height_error.contains("width and height must be positive"));
+        assert_eq!(zero_width_error.code, ScreenshotErrorCode::InvalidCrop);
+        assert!(zero_width_error
+            .message
+            .contains("width and height must be positive"));
+        assert_eq!(negative_height_error.code, ScreenshotErrorCode::InvalidCrop);
+        assert!(negative_height_error
+            .message
+            .contains("width and height must be positive"));
     }
 
     #[test]
@@ -452,8 +537,36 @@ mod tests {
         let before_left_edge_error =
             clamp_crop(&before_left_edge, 300, 250).expect_err("before left edge should fail");
 
-        assert!(past_right_edge_error.contains("does not intersect"));
-        assert!(before_left_edge_error.contains("does not intersect"));
+        assert_eq!(past_right_edge_error.code, ScreenshotErrorCode::InvalidCrop);
+        assert!(past_right_edge_error.message.contains("does not intersect"));
+        assert_eq!(
+            before_left_edge_error.code,
+            ScreenshotErrorCode::InvalidCrop
+        );
+        assert!(before_left_edge_error
+            .message
+            .contains("does not intersect"));
+    }
+
+    #[test]
+    fn when_serializing_source_errors_then_code_and_message_are_exposed() {
+        let screen_error = ScreenshotError::screen_unavailable();
+        let window_error = ScreenshotError::window_unavailable();
+
+        assert_eq!(
+            serde_json::to_value(&screen_error).expect("error should serialize"),
+            serde_json::json!({
+                "code": "screen_unavailable",
+                "message": "No screen found to capture."
+            })
+        );
+        assert_eq!(
+            serde_json::to_value(&window_error).expect("error should serialize"),
+            serde_json::json!({
+                "code": "window_unavailable",
+                "message": "No window found to capture."
+            })
+        );
     }
 
     #[cfg(not(target_os = "macos"))]

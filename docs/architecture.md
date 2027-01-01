@@ -133,8 +133,13 @@ recorded in [adr/0001-tauri-host.md](./adr/0001-tauri-host.md),
   changes; macOS keeps its native display id. Window source ids use the
   session-scoped `window:<native window id>`. Preview captures accept only
   screenshot options, so unsaved presets need no persisted metadata. Missing
-  or stale sources surface a capture error with retry/edit guidance instead of
-  a silent fallback.
+  or stale sources surface a capture error instead of a silent fallback: the
+  preview error explains which source is unavailable and offers a dropdown of
+  currently available sources with the closest match preselected (legacy
+  display index when present, otherwise the first available source). The
+  preview branches on the serialized screenshot error code, not message text.
+  Applying a selection rebinds the preset source while keeping the crop
+  rectangle.
 - Windows keeps xcap's default GDI capture backend. Reported window dimensions
   can differ slightly from the captured PNG (a few pixels from window borders),
   and GPU-composited windows may capture only their chrome; xcap's optional

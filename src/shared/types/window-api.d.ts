@@ -44,6 +44,7 @@ declare global {
         token: string
       ) => Promise<Buffer | Uint8Array | ArrayBuffer>;
 
+      /** Rejects with a serialized `ScreenshotError` on capture failure. */
       getScreenshotWithPreset: (
         preset: CustomScreenshotPreset
       ) => Promise<Buffer | Uint8Array | ArrayBuffer>;
