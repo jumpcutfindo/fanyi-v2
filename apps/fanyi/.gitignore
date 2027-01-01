@@ -10,8 +10,6 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-dist-electron
-release
 *.local
 *.tsbuildinfo
 src-tauri/target
@@ -19,8 +17,6 @@ src-tauri/gen
 src-tauri/.rust-deps
 src-tauri/resources/ocr/v6-small/*.mnn
 src-tauri/resources/ocr/v6-small/ppocr_keys_v6_small.txt
-src-tauri/binaries/*
-!src-tauri/binaries/.gitkeep
 
 # Editor directories and files
 .vscode/*

@@ -1,3 +1,4 @@
+import type { Buffer } from 'buffer';
 import { useQuery } from '@tanstack/react-query';
 
 export const ocrWithScreenshotQueryKey = (id: string) =>

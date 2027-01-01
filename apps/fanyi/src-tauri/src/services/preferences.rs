@@ -40,9 +40,9 @@ impl UserPreferences {
     }
 }
 
-/// Validates an Electron/Tauri preferences document and adds `schemaVersion`
-/// when it is missing. Malformed JSON or missing/invalid fields return an error
-/// so the startup path can fail without overwriting the user's file.
+/// Validates a preferences document and adds `schemaVersion` when it is
+/// missing. Malformed JSON or missing/invalid fields return an error so the
+/// startup path can fail without overwriting the user's file.
 pub fn migrate(existing: Option<&[u8]>) -> Result<Migration, String> {
     let Some(bytes) = existing else {
         let mut document = serde_json::Map::new();
@@ -147,10 +147,10 @@ mod tests {
     use crate::services::storage::SCHEMA_VERSION;
 
     #[test]
-    fn when_migrating_electron_preferences_then_schema_version_is_added_and_data_preserved() {
-        let electron_fixture = br#"{"preferences":{"isDarkMode":true,"isWrapTabs":false}}"#;
+    fn when_migrating_legacy_preferences_then_schema_version_is_added_and_data_preserved() {
+        let legacy_fixture = br#"{"preferences":{"isDarkMode":true,"isWrapTabs":false}}"#;
 
-        let migration = migrate(Some(electron_fixture)).expect("fixture should migrate");
+        let migration = migrate(Some(legacy_fixture)).expect("fixture should migrate");
         let document = serde_json::Value::Object(migration.document);
 
         let expected = serde_json::json!({
@@ -173,7 +173,7 @@ mod tests {
         let first = migrate(Some(
             br#"{"preferences":{"isDarkMode":false,"isWrapTabs":true}}"#,
         ))
-        .expect("electron fixture should migrate");
+        .expect("legacy fixture should migrate");
         let migrated_bytes = serde_json::to_vec(&serde_json::Value::Object(first.document))
             .expect("migrated document should serialize");
 

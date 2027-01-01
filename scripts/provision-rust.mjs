@@ -70,7 +70,8 @@ const MNN_ASSETS = {
   },
 };
 
-// PyPI libclang 18.1.1 wheel (win_amd64) for bindgen on Windows.
+// Prebuilt libclang 18.1.1 wheel (win_amd64) extracted for bindgen on Windows;
+// it is unpacked directly with tar and needs no extra runtime.
 const LIBCLANG_WHEEL_URL =
   'https://files.pythonhosted.org/packages/0b/2d/3f480b1e1d31eb3d6de5e3ef641954e5c67430d5ac93b7fa7e07589576c7/libclang-18.1.1-py2.py3-none-win_amd64.whl';
 const LIBCLANG_WHEEL_SHA256 =

@@ -2,15 +2,15 @@ use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager, Runtime};
 
-/// Electron dev builds keep their user data in `<appData>/fanyi-dev` so they
-/// never touch production data. Tauri dev runs use the same sibling directory.
+/// Dev runs keep their user data in `<appData>/fanyi-dev` so they never touch
+/// production data.
 const DEV_DATA_DIR_NAME: &str = "fanyi-dev";
 
 /// Root directory for mutable app data.
 ///
-/// Production keeps Tauri's `app_data_dir()` (`%APPDATA%/fanyi` on Windows),
-/// which matches Electron's `userData` path. Dev runs use
-/// `<data_dir>/fanyi-dev`, matching Electron's dev isolation.
+/// Production keeps Tauri's `app_data_dir()` (`%APPDATA%/fanyi` on Windows,
+/// matching the historical application data path). Dev runs use
+/// `<data_dir>/fanyi-dev`.
 pub fn app_data_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     if tauri::is_dev() {
         let data_dir = app

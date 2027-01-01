@@ -81,7 +81,7 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
   const selectedCrop = watch('options.crop');
 
   const selectedSource: ScreenshotSource | undefined = useMemo(() => {
-    if (!screenshotSources) return null;
+    if (!screenshotSources) return undefined;
 
     return screenshotSources.find((s) => s.id === selectedSourceId);
   }, [screenshotSources, selectedSourceId]);

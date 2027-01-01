@@ -58,21 +58,6 @@ export default defineConfig([
         },
       ],
 
-      'import/no-restricted-paths': [
-        'error',
-        {
-          zones: [
-            {
-              target: './src/main',
-              from: './src/renderer',
-            },
-            {
-              target: './src/renderer',
-              from: './src/main',
-            },
-          ],
-        },
-      ],
       'react-hooks/exhaustive-deps': 'off',
       'react/react-in-jsx-scope': 'off',
     },
@@ -99,8 +84,6 @@ export default defineConfig([
   },
   globalIgnores([
     '**/dist',
-    '**/dist-electron',
-    'release',
     '**/node_modules',
     '**/*.js',
     '**/*.cjs',

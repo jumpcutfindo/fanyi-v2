@@ -3,10 +3,11 @@
 ## Tauri Windows installer (NSIS)
 
 Build from the repository root after `pnpm install` and one provisioning run
-of `pnpm setup:rust` (or let `pnpm check:rust` provision):
+of `pnpm setup:rust` (or let `pnpm check:rust` / `pnpm build` provision):
 
 ```sh
 pnpm --filter fanyi tauri build
+# or: pnpm build (runs setup:rust first)
 ```
 
 The version comes from `apps/fanyi/src-tauri/tauri.conf.json`; the current
@@ -20,7 +21,7 @@ The version comes from `apps/fanyi/src-tauri/tauri.conf.json`; the current
 `tauri.conf.json` configures:
 
 - `bundle.targets: ["nsis"]`; there is no MSI target and no `externalBin`.
-  OCR runs in-process and needs no Python/`fanyi_ocr` sidecar.
+  OCR runs in-process and needs no external OCR binary.
 - `bundle.windows.nsis.installMode: "currentUser"`: installs without admin to
   `%LOCALAPPDATA%\Fanyi`, writes an `HKCU` uninstall entry, and creates a
   Start Menu shortcut plus an optional desktop shortcut. Interactive pages are
@@ -115,13 +116,13 @@ keep the source metadata tracked and model payloads provisioned.
 
 ## Size snapshot (Windows x64 release)
 
-Measured from the `2.0.1` NSIS build on 2026-12-31:
+Measured from the `2.0.1` NSIS build on 2027-01-01:
 
 | Artifact/resource | Size |
 | --- | ---: |
-| `Fanyi_2.0.1_x64-setup.exe` | 27,276,075 bytes (26.01 MiB) |
-| `fanyi.exe` | 34,353,664 bytes (32.76 MiB) |
-| Installed payload (exe + resources + notices) | 59,667,522 bytes (56.90 MiB) |
+| `Fanyi_2.0.1_x64-setup.exe` | 27,273,676 bytes (26.01 MiB) |
+| `fanyi.exe` | 34,358,784 bytes (32.77 MiB) |
+| Installed payload (exe + resources + notices) | 59,672,642 bytes (56.91 MiB) |
 | `cedict_ts.u8` | 9,610,302 bytes (9.17 MiB) |
 | PP-OCRv6 small det / rec / charset | 4,965,224 / 10,646,760 / 74,947 bytes (14.96 MiB total) |
 | Notices and license files | 16,625 bytes |
@@ -132,26 +133,34 @@ WebView2 is supplied by the OS, not bundled.
 ## Verification
 
 - List the installer payload with `7z l <installer>` and confirm the runtime
-  tree above, with no `README.md`, `SHA256SUMS`, `fanyi_ocr`, Python runtime,
-  or `externalBin`.
+  tree above, with no `README.md`, `SHA256SUMS`, external OCR binary, or
+  `externalBin`.
 - Inspect `target/release/nsis/x64/installer.nsi` for `INSTALLMODE
   "currentUser"`, `INSTALLWEBVIEW2MODE "downloadBootstrapper"`, and the
   uninstall `$APPDATA\${BUNDLEID}` / `$LOCALAPPDATA\${BUNDLEID}` behavior
   behind the delete-app-data choice.
 - For a packaged smoke without touching production `%APPDATA%\fanyi` or an
   existing Fanyi install, build a temporary variant with `--config` overriding
-  `productName` and `identifier` (for example `Fanyi Smoke` and
-  `fanyi-s2-9-smoke`), install silently with `/S`, launch it, verify CEDICT
+  `productName` and `identifier` (for example `Fanyi Smoke 210` and
+  `fanyi-s2-10-smoke`), install silently with `/S`, launch it, verify CEDICT
   and OCR, then uninstall it. Do not install the real package over production
   data for this check.
-- A 2026-12-31 smoke of that isolated variant confirmed: installed per-user
-  under `%LOCALAPPDATA%\Fanyi Smoke`; safe Chinese OCR fixture recognized 10
-  words with dictionary translations; the Dictionaries page showed
-  `Default (CEDICT)` with `117392 words`, and searching `你好` returned
-  `hello; hi`; no `fanyi_ocr`/Python process appeared; silent uninstall
-  preserved the smoke app data directory and removed the install directory,
-  shortcuts, and registry entry; production `%APPDATA%\fanyi` hashes were
-  unchanged.
+- A 2027-01-01 smoke of that isolated variant confirmed: installed per-user
+  under `%LOCALAPPDATA%\Fanyi Smoke 210`; the Dictionaries page showed
+  `Default (CEDICT)` with `117392 words`, searching `你好` returned
+  `hello; hi`, and a local dictionary entry `你好世界` (`hello world`,
+  `greeting`) survived CRUD and appeared in OCR segmentation and translations;
+  the safe Chinese fixture recognized 3 lines / 10 default words (`9 words`
+  once `你好世界` was joined as a local word); a preset add/update and
+  preference change persisted under `%APPDATA%\fanyi-s2-10-smoke`; no external
+  OCR process appeared (only the app and WebView2 processes); a second launch
+  exited while focusing the existing window; closing the window quit cleanly;
+  silent uninstall removed the install directory, shortcuts, and registry
+  entry while preserving the smoke app data; production `%APPDATA%\fanyi` and
+  `%LOCALAPPDATA%\Fanyi` hashes were unchanged. Re-seeding the isolated smoke
+  profile with unversioned legacy preferences/presets and a compatible local
+  dictionary migrated them to `schemaVersion: 1`, canonicalized the legacy
+  keybind to `Control+Shift+A`, and loaded the local dictionary definitions.
 
 ## macOS (deferred)
 

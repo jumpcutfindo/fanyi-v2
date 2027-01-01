@@ -25,8 +25,6 @@ Rapid presses of the same shortcut must also not overwrite each other.
 - `services/screenshot_handoff.rs` is a transport handoff, not a processing
   queue; the renderer creates the translation tab and owns later OCR and
   translation processing.
-- Electron keeps its direct event payload path, with a consume-once preload
-  token adapter so the shared renderer contract stays the same.
 
 ## Consequences
 

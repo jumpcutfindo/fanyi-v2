@@ -1,7 +1,7 @@
 # ADR 0003: Dictionary engine in Rust
 
-Status: Accepted; implemented in S2-7 (CEDICT core and search) and S2-8 (local
-dictionaries, CRUD, and OCR dictionary integration).
+Status: Accepted; implemented (CEDICT core/search, local dictionaries/CRUD, and
+OCR dictionary integration).
 
 ## Context
 
@@ -81,8 +81,7 @@ Keep the dictionary engine in `src-tauri/src/services/dictionary/`
   command concatenate recognized item texts, store the segmented tokens in
   `ocrResult.segmented_text`, and fill strongly typed
   `translations: Vec<DictionaryEntry>` from dictionary lookup across default
-  and local dictionaries. There is no Python OCR process or `entry_change`
-  IPC in the Tauri flow.
+  and local dictionaries.
 
 ## Consequences
 

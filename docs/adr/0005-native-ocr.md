@@ -1,19 +1,13 @@
 # ADR 0005: Native in-process OCR with ocr-rs + MNN
 
-Status: Accepted (implemented in Stage 2, S2-6). Supersedes
-[ADR 0002](./0002-ocr-transport.md) for the Tauri host; Electron keeps its
-Python OCR sidecar until S2-10.
+Status: Accepted; implemented as the only OCR path.
 
 ## Context
 
-Until S2-6 the OCR host was a PyInstaller-packaged Python sidecar (PaddleOCR
-+ jieba, ~238 MB executable, ~3.5 s startup, ~0.9-1.9 s per image) spawned by
-Electron over extra stdio fds. Tauri has no Node runtime and its shell plugin
-does not expose portable extra file descriptors, so the sidecar transport in
-ADR 0002 is not viable for Tauri.
-
-A spike on Windows x86_64 MSVC compared `ocr-rs` 2.4.1 with MNN and the
-pre-converted PP-OCRv6 models:
+An external OCR process would require a large packaged runtime, slow startup,
+an extra IPC protocol, subprocess shutdown/temp-file cleanup, and a separate
+process to supervise. On Windows x86_64 MSVC, a spike compared `ocr-rs` 2.4.1
+with MNN and the pre-converted PP-OCRv6 models:
 
 | Profile | Models | Init | Median latency | Notes |
 | --- | ---: | ---: | ---: | --- |
@@ -74,8 +68,8 @@ Latin-script languages including Finnish.
     compiles the `ocr-rs` wrapper with `/MT` as well, so the linker no longer
     emits the `LNK4098` LIBCMT/MSVCRT conflict and CRT allocations stay
     consistent. Linux/macOS keep the default CRT.
-  - `libclang` for bindgen is a pinned PyPI `libclang` 18.1.1 wheel extracted
-    to `.rust-deps/libclang/libclang.dll` on Windows; on Linux CI it comes from
+  - `libclang` for bindgen is a pinned `libclang` 18.1.1 wheel extracted to
+    `.rust-deps/libclang/libclang.dll` on Windows; on Linux CI it comes from
     `libclang-dev` and the script links the system library into the same cache
     directory.
   - `.cargo/config.toml` sets `MNN_LIB_DIR`, `MNN_INCLUDE_DIR`, and
@@ -92,15 +86,14 @@ Latin-script languages including Finnish.
 
 ## Consequences
 
-- Tauri OCR avoids the Python runtime, PyInstaller size, fd protocol,
-  subprocess cleanup, temp PNGs, and orphan-process risk. Latency is roughly
-  an order of magnitude lower and bundled models are ~15 MiB.
-- Electron keeps its existing Python sidecar and fd protocol until S2-10
-  removes it; ADR 0002's stdio transport is not implemented.
+- OCR avoids an external runtime, large packaged executable, extra IPC
+  protocol, subprocess cleanup, temp PNGs, and orphan-process risk. Latency is
+  roughly an order of magnitude lower and bundled models are ~15 MiB.
 - The Rust binary grows by the statically linked MNN runtime (~6-9 MiB
   stripped/release depending on optimizations) and the Windows build uses the
-  static CRT; package/binary sizes are recorded in S2-6/S2-9 verification.
-- Building the Tauri crate on a clean checkout now requires network access once
+  static CRT; package/binary sizes are recorded in
+  [packaging.md](../packaging.md).
+- Building the Tauri crate on a clean checkout requires network access once
   for the pinned MNN archive (and libclang on Windows), or a warm
   `.rust-deps` cache, plus Node and `tar` (bsdtar on Windows). Linux CI uses
   `libclang-dev`; Windows Rust CI runs the same provisioning script.

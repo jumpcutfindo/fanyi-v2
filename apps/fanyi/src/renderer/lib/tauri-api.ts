@@ -19,14 +19,6 @@ import {
   TriggerScreenshotWithPresetPayload,
 } from '@shared/types/screenshot';
 
-/**
- * Detect the Tauri host without relying on build-time flags. Electron has no
- * `__TAURI_INTERNALS__`, so the preload's `window.api` stays in place there.
- */
-export function isTauriRuntime(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
-
 type SerializedDictionaryMinimal = Omit<
   DictionaryMinimal,
   'createdOn' | 'modifiedOn'
@@ -68,11 +60,7 @@ function subscribeToEvent<T>(
   };
 }
 
-/**
- * Build the `window.api` replacement for the Tauri host. Only the methods the
- * renderer needs to boot are real; everything else rejects until its Stage 2
- * slice ports it, so missing data never looks like working data.
- */
+/** Build the `window.api` facade backed by Tauri commands and events. */
 export function createTauriApi(): Window['api'] {
   return {
     getAppVersion: () => invoke<string>('get_app_version'),
@@ -170,11 +158,7 @@ export function createTauriApi(): Window['api'] {
   };
 }
 
-/** Install the Tauri facade before React renders; Electron is left untouched. */
+/** Install the Tauri facade on `window.api` before React renders. */
 export function installTauriApi(): void {
-  if (!isTauriRuntime()) {
-    return;
-  }
-
   window.api = createTauriApi();
 }

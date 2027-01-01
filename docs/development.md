@@ -3,46 +3,44 @@
 ## Setup
 
 Toolchain versions are pinned in `.nvmrc`, `packageManager` in `package.json`,
-`apps/python-ocr/.python-version`, and the Rust job in
-`.github/workflows/main.yml` (see also `apps/python-ocr/pyproject.toml`).
+and the Rust job in `.github/workflows/main.yml` (Rust 1.100.1 with `rustfmt`
+and `clippy`).
 
-1. Install `uv`, then run `pnpm install` — the install triggers `python-ocr`'s
-   `uv sync --frozen` lifecycle.
-2. `pnpm build:ocr` — build the packaged OCR executable used by the app.
-3. `pnpm dev` — start Electron + Vite (builds OCR conditionally first).
-
-`uv sync` in `apps/python-ocr` installs/refreshes Python dependencies directly.
+1. Run `pnpm install`.
+2. Run `pnpm setup:rust` once to provision the pinned MNN prebuilt, `libclang`
+   for bindgen, and PP-OCRv6 small model files (network access is needed once;
+   see [ocr.md](./ocr.md)).
+3. Run `pnpm dev` — provisions native OCR inputs if needed, then starts the
+   Tauri app with the Vite renderer dev server on `http://localhost:1420`.
 
 ### Gotchas
 
-- `apps/python-ocr`'s `build:conditional` uses Windows `findstr`; on
-  macOS/Linux build explicitly with `pnpm --filter python-ocr build`.
 - CI installs with `--frozen-lockfile`, so commit lockfile changes
-  (`pnpm-lock.yaml`, `apps/python-ocr/uv.lock`, `Cargo.lock`) and never
-  hand-edit them.
+  (`pnpm-lock.yaml`, `Cargo.lock`) and never hand-edit them.
 - `pnpm-workspace.yaml` approves dependency install scripts and documents the
   lockfile settings; read its comments before changing it.
-- Dev user data may be written under `apps/fanyi/data` by the Python dev
-  script; don't commit it. Electron dev runs use an isolated dev user-data
-  directory, separate from production (see `src/main/utils/dev-user-data.ts`).
+- Dev app data lives under `<data_dir>/fanyi-dev` (`%APPDATA%\fanyi-dev` on
+  Windows), separate from production `<data_dir>/fanyi`
+  (`%APPDATA%\fanyi`). Never touch production app data during development or
+  smoke tests.
 
-## Tauri / Native OCR prerequisites
+## Tauri and native OCR prerequisites
 
-The Tauri host is in `apps/fanyi/src-tauri`; Electron remains the shippable
-host until S2-10. Native OCR (`ocr-rs` 2.4.1 + MNN) needs:
+The Tauri host is in `apps/fanyi/src-tauri`. Native OCR (`ocr-rs` 2.4.1 + MNN)
+needs:
 
 - Node 24 (`node scripts/provision-rust.mjs`) and `tar` (bsdtar on Windows).
 - Network access once to download the pinned MNN prebuilt archive, the pinned
-  `libclang` 18.1.1 wheel on Windows, and the pinned PP-OCRv6 small model
-  files. All are verified by SHA-256; native tools cache in the gitignored
+  `libclang` wheel on Windows, and the pinned PP-OCRv6 small model files. All
+  are verified by SHA-256; native tools cache in the gitignored
   `apps/fanyi/src-tauri/.rust-deps/` and model payloads in the gitignored
   `apps/fanyi/src-tauri/resources/ocr/v6-small/`.
-- On Linux: `libclang-dev` (CI installs it) plus the Tauri/X11 system
-  packages listed in `.github/workflows/main.yml`.
+- On Linux: `libclang-dev` (CI installs it) plus the Tauri/X11 system packages
+  listed in `.github/workflows/main.yml`.
 - On Windows: MSVC Build Tools; no system LLVM install is required because the
   script provisions `libclang.dll`. The crate builds with the static MSVC CRT
-  (`+crt-static` in `.cargo/config.toml`) to match MNN's prebuilt libraries
-  and avoid the `LNK4098` CRT mismatch.
+  (`+crt-static` in `.cargo/config.toml`) to match MNN's prebuilt libraries and
+  avoid the `LNK4098` CRT mismatch.
 
 Run `pnpm setup:rust` after changing `scripts/provision-rust.mjs`, or just
 `pnpm check:rust` (it provisions first, then runs `cargo fmt --check`,
@@ -75,25 +73,31 @@ verification steps.
 Run from the repository root. The full script list lives in `package.json` and
 `apps/fanyi/package.json`.
 
-- `pnpm install` - install all workspaces.
-- `pnpm dev` - build OCR if needed, then start Electron + Vite.
-- `pnpm setup:rust` - provision pinned MNN prebuilt and libclang for Tauri.
-- `pnpm check` - full validation gate; never modifies files and must leave a
-  clean tree.
-- `pnpm fix` - apply mechanical lint/format fixes; re-run `pnpm check` after.
-- `pnpm check:rust` - provision native OCR build inputs, then run the Rust gate
+- `pnpm install` — install the workspace.
+- `pnpm dev` — provision native OCR inputs, then start the Tauri app + Vite.
+- `pnpm dev:tauri` — start the Tauri app without provisioning first.
+- `pnpm setup:rust` — provision pinned MNN prebuilt, libclang, and OCR models.
+- `pnpm check` — full JS/TS validation gate; never modifies files and must
+  leave a clean tree.
+- `pnpm fix` — apply mechanical lint/format fixes; re-run `pnpm check` after.
+- `pnpm check:rust` — provision native OCR build inputs, then run the Rust gate
   (`fmt`, `clippy -D warnings`, `test`) for `apps/fanyi/src-tauri`.
-- `pnpm --filter fanyi tauri build` - build the release Windows NSIS installer
-  (requires `pnpm setup:rust`; see [packaging.md](./packaging.md)).
-- `pnpm build` - build OCR and package the Electron app; slow, avoid casually.
+- `pnpm build` — provision native OCR inputs and build the release Windows NSIS
+  installer (slow; see [packaging.md](./packaging.md)).
+- `pnpm build:tauri` — run the Tauri release build without provisioning first.
+- `pnpm build:app` — type-check and build the renderer (`dist`) only.
+- `pnpm test` — run the Vitest suite once.
 
 ## Conventions — TypeScript / React
 
-- ESLint forbids importing `renderer` from `main` and vice versa. Put anything
-  both sides need in `src/shared` (types, zod schemas, shared query hooks).
-- Add IPC end to end: handler in `src/main/ipc.ts`, typed wrapper on
-  `window.api` in `src/main/preload.ts`, shared types in `src/shared/types/*`,
-  and a React Query hook for the renderer.
+- The renderer talks to Rust only through the `window.api` facade in
+  `src/renderer/lib/tauri-api.ts`; it is installed unconditionally before React
+  renders and must not assume a Node runtime or injected bridge.
+- Add IPC end to end: Rust command/event in `apps/fanyi/src-tauri/src` with
+  registration in `lib.rs`, a typed method on the facade, shared types in
+  `src/shared/types/*`, and a React Query hook for the renderer. Binary
+  payloads (screenshots, OCR input) cross as `ArrayBuffer`/`Uint8Array` or
+  raw `tauri::ipc::Response`, never base64; events carry JSON only.
 - Data fetching uses TanStack Query with one hook per file under
   `src/renderer/features/<feature>/queries/` (`*.query.ts` / `*.mutation.ts`).
 - Client state uses Zustand stores in `src/renderer/stores/useXStore.ts`.
@@ -104,10 +108,14 @@ Run from the repository root. The full script list lives in `package.json` and
 - TypeScript is strict. Avoid `any`; existing tests use it behind an
   eslint-disable comment.
 
-## Conventions — Python
+## Conventions — Rust
 
-- TypedDict payloads live in `apps/python-ocr/app/types.py`; keep IPC message
-  shapes in sync with `src/shared/types/ocr.ts`.
-- Package-internal imports are relative (`from .types import ...`).
-- `apps/python-ocr/README.md` still mentions `easyocr`; the current engine is
-  PaddleOCR — trust the code and `pyproject.toml` over that README.
+- Follow the Rust rules, skills, and project gates in
+  [rust/README.md](./rust/README.md) and the process/security conventions in
+  [architecture.md](./architecture.md).
+- Keep privileged work (filesystem, shortcuts, store writes, external links,
+  screenshot/OCR) in Rust; keep Tauri capabilities minimal and validate command
+  arguments in Rust.
+- Services and commands return explicit `Result<_, String>` errors with
+  actionable messages; startup failures log to stderr and exit without
+  overwriting user data.

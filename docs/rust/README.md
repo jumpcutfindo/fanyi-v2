@@ -1,9 +1,9 @@
 # Rust development rules and skills
 
 BeautifulRust teaches agents to write, review, and port idiomatic Rust. This
-repo vendors the three BeautifulRust Agent Skills for upcoming Rust work in
-`apps/fanyi/src-tauri` (the Stage 2 Tauri migration; see
-[../tauri-migration.md](../tauri-migration.md)).
+repo vendors the three BeautifulRust Agent Skills for Rust work in
+`apps/fanyi/src-tauri` (the Tauri core; see
+[../architecture.md](../architecture.md)).
 
 The skills live under `.agents/skills/` so OpenCode and other Agent
 Skills-compatible agents (Codex, Copilot, Cursor, Gemini) discover them
@@ -16,7 +16,7 @@ automatically. The directory names are the skill IDs:
 | --- | --- |
 | [rust-best-practices](../../.agents/skills/rust-best-practices/SKILL.md) | Writing, changing, refactoring, or debugging Rust. Includes `references/` digests of the Rust API guidelines, Effective Rust, Rust design patterns, Microsoft and Google guidelines. |
 | [rust-review](../../.agents/skills/rust-review/SKILL.md) | Reviewing a file, crate, or diff. Report findings with locations and rule citations. |
-| [rust-port](../../.agents/skills/rust-port/SKILL.md) | Porting Python, C, C++, Go, or JavaScript to Rust. Port tests first. |
+| [rust-port](../../.agents/skills/rust-port/SKILL.md) | Porting code from other languages to Rust. Port tests first. |
 
 ## Source and license
 
@@ -42,11 +42,9 @@ config is for reference only and is not enabled in `Cargo.toml`.
   `cargo test`, and `pnpm check:rust`.
 - Apply repo rules over generic advice where they differ: minimal Tauri
   capabilities and Rust-owned privileged work (see
-  [../tauri-migration.md](../tauri-migration.md) and
+  [../architecture.md](../architecture.md) and
   [ADR 0001](../adr/0001-tauri-host.md)), no unnecessary `unsafe`, and explicit
   error handling for commands and services.
 - Dictionary and OCR choices follow the recorded decisions in
   [ADR 0003](../adr/0003-dictionary-in-rust.md) and
-  [ADR 0005](../adr/0005-native-ocr.md) (Electron's Python fd/sidecar
-  transport in [ADR 0002](../adr/0002-ocr-transport.md) is superseded for
-  Tauri).
+  [ADR 0005](../adr/0005-native-ocr.md).

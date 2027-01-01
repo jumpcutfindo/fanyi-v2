@@ -4,19 +4,17 @@ Guides AI agents working in this repository.
 
 ## Project
 
-Fanyi is a desktop app (Electron) for translating on-screen Chinese text to
-English. It is a pnpm monorepo with two apps:
+Fanyi is a desktop app (Tauri 2 + React 19 + TypeScript + Vite) for
+translating on-screen Chinese text to English. It is a pnpm workspace with a
+single app:
 
-- `apps/fanyi` — Electron + React 19 + TypeScript + Vite. Main process code is
-  in `src/main`, the `window.api` preload bridge in `src/main/preload.ts`, the
-  React UI in `src/renderer`, and shared types/queries in `src/shared`.
-  `src-tauri` is the Tauri 2 host for the Stage 2 migration; it runs native
-  in-process OCR (`ocr-rs` + MNN, bundled PP-OCRv6 small models), while
-  Electron remains the shippable host until cutover.
-- `apps/python-ocr` — Python 3.11 OCR sidecar used by the Electron host until
-  S2-10 (PaddleOCR + jieba), managed with `uv` and packaged with PyInstaller
-  into `fanyi_ocr`. It talks to the Electron main process over extra stdio
-  pipes (fds 3/4, logs on 5) using newline-delimited JSON.
+- `apps/fanyi` — React renderer in `src/renderer`, shared types and query hooks
+  in `src/shared`, and the Rust/Tauri host in `src-tauri`. The Rust core owns
+  window/lifecycle, shortcuts, screenshot capture, native in-process OCR
+  (`ocr-rs` + MNN with bundled PP-OCRv6 small models), CEDICT and local
+  dictionaries with `jieba-rs` segmentation, preferences/presets, and all
+  privileged work. The renderer talks to it through the `window.api` facade in
+  `src/renderer/lib/tauri-api.ts` backed by Tauri commands and events.
 
 Start at [docs/README.md](docs/README.md) for the map of docs; the rules below
 are the non-negotiables.
@@ -24,9 +22,9 @@ are the non-negotiables.
 ## Validation gate
 
 1. `pnpm check` — run before reporting work done. It runs `lint`,
-   `format:check`, `typecheck:node`, `typecheck:py`, `build:app`, and `test`
-   in CI order, never modifies files, and must leave a clean tree
-   (`git status --porcelain` empty).
+   `format:check`, `typecheck:node`, `build:app`, and `test` in CI order, never
+   modifies files, and must leave a clean tree (`git status --porcelain`
+   empty).
 2. `pnpm fix` — run first when the change is mechanical (formatting/lint); it
    rewrites files, so re-run `pnpm check` afterwards.
 3. `pnpm check:rust` — required whenever `apps/fanyi/src-tauri` changes. It
@@ -38,7 +36,9 @@ are the non-negotiables.
 
 Testing rules and manual verification procedures are in
 [docs/testing/README.md](docs/testing/README.md); setup, main commands, and
-conventions are in [docs/development.md](docs/development.md).
+conventions are in [docs/development.md](docs/development.md); the process
+model, IPC, data paths, and security rules are in
+[docs/architecture.md](docs/architecture.md).
 
 **Testing rules for agents:** anyone writing or reviewing tests must follow
 the golden testing rules at
@@ -57,16 +57,19 @@ at [docs/rust/README.md](docs/rust/README.md); keep the project gates
 
 ## Safety and repository rules
 
-- Do not edit generated or ignored output: `dist`, `dist-electron`, `release`,
-  `build`, `node_modules`, `apps/fanyi/src-tauri/target`, and the packaged
-  `fanyi_ocr` executable.
-- Do not manually edit lockfiles (`pnpm-lock.yaml`, `apps/python-ocr/uv.lock`,
-  `Cargo.lock`); regenerate them with the project tooling and commit lockfile
-  changes when dependencies change.
-- Do not commit dev user data (`apps/fanyi/data`) or secrets.
-- Avoid running `pnpm build` casually — it packages the app via electron-builder
-  and is slow.
-- The OCR executable is platform-specific; rebuild it on the OS you target.
+- Do not edit generated or ignored output: `dist`, `node_modules`,
+  `apps/fanyi/src-tauri/target`, `apps/fanyi/src-tauri/gen`,
+  `apps/fanyi/src-tauri/.rust-deps`, downloaded OCR model payloads under
+  `src-tauri/resources/ocr/v6-small/`, or installer output under
+  `src-tauri/target/release/bundle`.
+- Do not manually edit lockfiles (`pnpm-lock.yaml`, `Cargo.lock`); regenerate
+  them with the project tooling and commit lockfile changes when dependencies
+  change.
+- Do not commit dev user data (`fanyi-dev`/`data`) or secrets.
+- Avoid running `pnpm build` casually — it provisions native OCR inputs and
+  packages the NSIS installer, which is slow.
+- The shipped target is Windows x64 NSIS; macOS packaging (`.app`/DMG, signing,
+  notarization, screen-recording permission flow) remains deferred.
 - Ask before destructive or wide-reaching operations (`rm -rf`,
   `git reset --hard`, `git clean -fd`, database drops, mass rewrites), and
   investigate unknown files before deleting or overwriting them.
@@ -81,7 +84,8 @@ at [docs/rust/README.md](docs/rust/README.md); keep the project gates
   restates it should be trimmed.
 - Keep `AGENTS.md` short and link to the owning doc instead of repeating it.
 - A behavior-changing PR must update the owning doc (development, testing,
-  Tauri migration, or Rust) or code/config in the same change.
+  architecture, OCR, dictionary, packaging, or Rust) or code/config in the same
+  change.
 - Keep links relative to the file's location and use LF Markdown with no
   frontmatter.
 
