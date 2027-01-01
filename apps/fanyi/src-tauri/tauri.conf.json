@@ -4,8 +4,8 @@
   "version": "2.0.1",
   "identifier": "fanyi",
   "build": {
-    "beforeDevCommand": "pnpm dev:tauri",
-    "beforeBuildCommand": "pnpm build:tauri",
+    "beforeDevCommand": "pnpm dev:renderer",
+    "beforeBuildCommand": "pnpm build:renderer",
     "devUrl": "http://localhost:1420",
     "frontendDist": "../dist"
   },

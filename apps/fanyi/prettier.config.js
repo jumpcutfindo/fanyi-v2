@@ -17,13 +17,7 @@ export default {
     'prettier-plugin-tailwindcss',
   ],
   // This plugin's options
-  importOrder: [
-    '^[./]',
-    '',
-    '^@shared/(.*)$',
-    '^@main/(.*)$',
-    '^@renderer/(.*)$',
-  ],
+  importOrder: ['^[./]', '', '^@shared/(.*)$', '^@renderer/(.*)$'],
   importOrderParserPlugins: ['typescript', 'jsx', 'decorators-legacy'],
   importOrderTypeScriptVersion: '5.0.0',
   importOrderCaseSensitive: false,

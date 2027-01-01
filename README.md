@@ -4,7 +4,7 @@
 
 Fanyi is a Chinese to English focused language reading application meant to provide a way for users to translate on-screen content from Chinese to English. This is version 2 of the application, which builds on the original functionalities of v1.
 
-This application is built on top of **Electron**. It interacts with a Python-based OCR service that has OCR capabilities provided by `easyocr` and Chinese segmentation by `jieba`.
+The app is built with **Tauri 2** (Rust core) and **React 19 + TypeScript + Vite**. Native OCR runs in-process in Rust with `ocr-rs` + MNN and the bundled PP-OCRv6 small models, while CEDICT lookup, local dictionaries, fuzzy search, and dictionary-aware segmentation run in the same Rust core.
 
 <img width="1624" height="1056" alt="Image" src="https://github.com/user-attachments/assets/06e24de1-1fd6-495a-865a-0496ac4dd584" />
 
@@ -20,9 +20,8 @@ This application is built on top of **Electron**. It interacts with a Python-bas
 
 Refer to the [Releases](https://github.com/jumpcutfindo/fanyi-v2/releases) page for downloadable versions of the application for both Windows and MacOS.
 
-- The application runs an OCR software on your computer, and as a result CPU and memory usage will be high.
-- The first run of the application will attempt to download the OCR software, so it will take longer. Subsequent usage will require less start-up time.
-- For a better experience, create presets to reduce the size of the area you're attempting to translate. Larger areas will cause a lot of inefficient processing on the OCR system.
+- OCR and dictionary processing run inside the app; there is no separate OCR runtime to download or manage.
+- For a better experience, create presets to reduce the size of the area you're attempting to translate. Larger areas will take longer to process.
 
 ### Dictionaries
 
@@ -32,38 +31,39 @@ For more information on dictionaries and available custom dictionaries, see the 
 
 ## Setting Up the Project
 
-This application uses a monorepo system with pnpm's monorepo support.
-
 Prerequisites:
 
 - Node.js 24.22.3 (see `.nvmrc`).
 - pnpm 12.23.0 (see `packageManager` in `package.json`).
-- Python 3.11 (see `apps/python-ocr/.python-version`); `uv` manages the Python version for the OCR subprocess.
+- Rust 1.100.1 with the Tauri prerequisites for your OS (see [docs/development.md](docs/development.md)).
+- Native OCR build inputs are provisioned by `pnpm setup:rust`; the first run needs network access once for the pinned MNN, `libclang` (Windows), and PP-OCRv6 small model files.
 
-To set up the project,
+To set up the project:
 
-1. Clone this repository
-2. Run `pnpm install` in the main folder. This should set up the installations for the monorepo.
-3. Build the Python OCR dependency with `pnpm --filter python-ocr run build`. This builds an executable that will be used by the Electron application during OCR.
-4. Start the main process with `pnpm run dev`.
+1. Clone this repository.
+2. Run `pnpm install` in the main folder.
+3. Run `pnpm setup:rust` to provision the native OCR build inputs and models.
+4. Start the app with `pnpm dev`.
+
+Build the Windows NSIS installer with `pnpm build` (see [docs/packaging.md](docs/packaging.md)).
 
 ## Developer Notes
 
 ### Profiling React
 
-The typical way of installing the React DevTools extension doesn't work for this application for some reason. Instead, use [react-devtools](https://www.npmjs.com/package/react-devtools) as a standalone application.
+The typical way of installing the React DevTools extension doesn't work for this application. Instead, use [react-devtools](https://www.npmjs.com/package/react-devtools) as a standalone application.
 
-To profile the application,
+To profile the application:
 
-1. Install this development tool with npm
-2. Start the application with `npx react-devtools`
-3. Refresh Fanyi, and the profiler should hook onto it for profiling
+1. Install this development tool with npm.
+2. Start the application with `npx react-devtools`.
+3. Refresh Fanyi, and the profiler should hook onto it for profiling.
 
 ### Building on MacOS
 
-On MacOS, if you wish to provide the icon to the application, the icon needs to be present in the `build` folder. Specifically, `apps/fanyi/build`.
+macOS packaging is not configured yet; the Windows NSIS installer is the active packaging target. See [docs/packaging.md](docs/packaging.md) for the deferred macOS items.
 
 ## Third-Party Notices
 
 Third-party component attribution and license notices are in
-[`apps/fanyi/src-tauri/resources/ocr/THIRD-PARTY-NOTICES.md`](apps/fanyi/src-tauri/resources/ocr/THIRD-PARTY-NOTICES.md).
+[`apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md`](apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md).

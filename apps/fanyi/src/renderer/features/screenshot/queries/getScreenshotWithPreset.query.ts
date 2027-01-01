@@ -14,6 +14,10 @@ export function useGetScreenshotWithPreset(
     refetchInterval: () => (isWindowFocused ? 1000 : false),
     retry: false,
     queryFn: async () => {
+      if (!preset) {
+        throw new Error('Screenshot preset is required');
+      }
+
       const buffer = await window.api.getScreenshotWithPreset(preset);
       return bufferToDataUri(buffer, 'image/png');
     },

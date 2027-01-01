@@ -11,8 +11,8 @@ use crate::paths;
 use crate::services::preferences;
 use crate::services::presets;
 
-/// Schema version written to both Electron-compatible JSON stores. Bump when a
-/// persisted shape changes and add a migration for older versions.
+/// Schema version written to both JSON stores. Bump when a persisted shape
+/// changes and add a migration for older versions.
 pub const SCHEMA_VERSION: u64 = 1;
 pub const SCHEMA_VERSION_KEY: &str = "schemaVersion";
 

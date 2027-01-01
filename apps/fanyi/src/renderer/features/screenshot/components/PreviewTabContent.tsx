@@ -44,9 +44,9 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
         ? screenshotError.message
         : 'The selected screen or window could not be captured.';
 
-  // Requests made while OCR is warming up are allowed: `runOcr` waits for the
-  // process and the Python side queues commands until `model_ready`. Only a
-  // service that is actually unavailable/shutting down disables the action.
+  // Requests made while OCR is warming up are allowed: the native OCR service
+  // initializes lazily and waits for the engine. Only a service that is
+  // actually unavailable/shutting down disables the action.
   const canRequestOcr =
     Boolean(screenshot) && (ocrStatus === 'available' || isOcrStarting);
   const canEditPreset = Boolean(preset);

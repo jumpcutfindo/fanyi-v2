@@ -32,7 +32,7 @@ function Titlebar() {
     }
   };
 
-  const isMacintosh = systemOs === 'darwin';
+  const isMacintosh = systemOs === 'macos';
 
   return (
     <div
@@ -40,8 +40,7 @@ function Titlebar() {
         'bg-card relative flex h-9 flex-row items-center border-b px-2 text-xs',
         isMacintosh ? 'flex-row-reverse' : 'flex-row'
       )}
-      // @ts-expect-error Valid css property in electron
-      style={{ appRegion: 'drag' }}
+      data-tauri-drag-region
     >
       <img src={icon} className="size-5" />
       <span className="grow text-center">{getHelperText()}</span>

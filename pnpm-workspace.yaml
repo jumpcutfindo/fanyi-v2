@@ -7,8 +7,6 @@ packages:
 allowBuilds:
   # native binding for Tailwind CSS 4; without it the build fails
   "@tailwindcss/oxide": true
-  # downloads the Electron runtime binary (postinstall)
-  electron: true
   # installs the platform-specific esbuild binary
   esbuild: true
   # native resolver binding for eslint-import-resolver-typescript

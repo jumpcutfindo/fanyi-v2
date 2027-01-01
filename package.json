@@ -2,7 +2,6 @@
   "name": "fanyi-v2",
   "version": "v2.0.1",
   "description": "",
-  "main": "index.js",
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -16,25 +15,20 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "pnpm --filter python-ocr build:conditional && pnpm run dev:electron",
-    "dev:electron": "pnpm --filter fanyi dev",
-    "build": "pnpm run build:ocr && pnpm run build:fanyi",
-    "build:fanyi": "pnpm --filter fanyi build",
-    "build:ocr": "pnpm --filter python-ocr build",
+    "dev": "pnpm run setup:rust && pnpm run dev:tauri",
+    "dev:tauri": "pnpm --filter fanyi tauri dev",
+    "build": "pnpm run setup:rust && pnpm run build:tauri",
+    "build:tauri": "pnpm --filter fanyi tauri build",
     "build:app": "pnpm --filter fanyi build:app",
-    "lint": "pnpm --filter fanyi lint && pnpm --filter python-ocr lint",
-    "format": "pnpm --filter fanyi format && pnpm --filter python-ocr format",
-    "format:check": "pnpm --filter fanyi format:check && pnpm --filter python-ocr format:check",
+    "lint": "pnpm --filter fanyi lint",
+    "format": "pnpm --filter fanyi format",
+    "format:check": "pnpm --filter fanyi format:check",
     "compile": "pnpm --filter fanyi compile",
     "typecheck:node": "pnpm --filter fanyi typecheck:node",
-    "typecheck:py": "pnpm --filter python-ocr typecheck:py",
-    "test": "concurrently --kill-others-on-fail \"pnpm --filter fanyi test:ci\" \"pnpm --filter python-ocr test\"",
-    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck:node && pnpm run typecheck:py && pnpm run build:app && pnpm run test",
+    "test": "pnpm --filter fanyi test:ci",
+    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck:node && pnpm run build:app && pnpm run test",
     "setup:rust": "node scripts/provision-rust.mjs",
     "check:rust": "node scripts/provision-rust.mjs && cargo fmt --manifest-path apps/fanyi/src-tauri/Cargo.toml --check && cargo clippy --manifest-path apps/fanyi/src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path apps/fanyi/src-tauri/Cargo.toml",
-    "fix": "pnpm --filter fanyi fix && pnpm --filter python-ocr fix"
-  },
-  "devDependencies": {
-    "concurrently": "^9.2.0"
+    "fix": "pnpm --filter fanyi fix"
   }
 }

@@ -1,30 +1,34 @@
 # ADR 0001: Tauri 2 as the desktop host
 
-Status: Accepted (planned migration; Electron remains the shippable host
-through Stage 2 until the cutover slice).
+Status: Accepted; implemented. Tauri 2 is the only app host.
 
 ## Context
 
-Fanyi's Electron host bundles Chromium and Node, and every main-process service
-is TypeScript running on Node. Stage 1 already reduced memory and fixed
-shutdown/lifecycle issues, but the host still carries a large runtime. The
-renderer is already React 19 + Vite and can be served by an OS WebView.
+Fanyi is a desktop reading app built on React 19 + Vite. Bundling a full
+browser and Node runtime would add a large runtime and a second language for
+privileged services. Tauri 2 pairs the OS WebView with a Rust core, keeping one
+native process for filesystem, shortcuts, capture, OCR, and dictionary work.
 
 ## Decision
 
 - Keep the React 19 renderer, TanStack Query, Zustand, and existing UI code.
-- Migrate the host to Tauri 2 using a strangler pattern: the Tauri scaffold and
-  facade live beside Electron, and Electron stays shippable until the final
-  cutover.
-- Target Windows first. macOS packaging and exact lifecycle/dock parity are
-  deferred to a later slice.
+- Host the app with Tauri 2: the Rust core in `apps/fanyi/src-tauri` owns
+  window/lifecycle, commands and events, screenshots, OCR, dictionaries,
+  preferences/presets, shortcuts, and external links.
+- Expose the renderer contract through the `window.api` facade in
+  `src/renderer/lib/tauri-api.ts`, backed by Tauri `invoke`/`listen`; install it
+  unconditionally with no runtime host switch or injected bridge.
+- Use one renderer Vite configuration for development and production builds;
+  `tauri.conf.json` bundles the frontend `dist` and runtime resources.
+- Target Windows first. macOS packaging (`.app`/DMG, signing, notarization,
+  screen-recording permission flow) and exact dock/lifecycle parity are
+  deferred.
 
 ## Consequences
 
-- Main-process services must move to Rust (or disappear); there is no Node
-  runtime in the Tauri core.
-- `window.api` stays the renderer contract, backed by an Electron preload in
-  Electron builds and a Tauri facade in Tauri builds.
-- Both hosts coexist during the migration, so Vite keeps a separate
-  renderer-only config for Tauri and the Electron config stays untouched.
+- Main-process services live in Rust; there is no Node runtime in the core.
+- Privileged work stays in Rust with minimal capabilities; the frontend gets
+  only core window/event permissions it needs.
+- `src/shared` holds types and query hooks consumed by the renderer; the Rust
+  commands own state and validation.
 - Windows is validated first; macOS release work remains open.

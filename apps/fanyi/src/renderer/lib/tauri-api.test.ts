@@ -1,8 +1,8 @@
 import { Buffer } from 'buffer';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTauriApi, installTauriApi, isTauriRuntime } from './tauri-api';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTauriApi, installTauriApi } from './tauri-api';
 
 import {
   CreateDictionaryEntryPayload,
@@ -25,8 +25,6 @@ vi.mock('@tauri-apps/api/core', () => ({
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(),
 }));
-
-const electronApi = {} as Window['api'];
 
 const buildPresetPayload = (
   overrides: Partial<AddScreenshotPresetPayload> = {}
@@ -76,30 +74,15 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-afterEach(() => {
-  delete (window as Window & { __TAURI_INTERNALS__?: unknown })
-    .__TAURI_INTERNALS__;
-});
-
 describe('Tauri API facade', () => {
-  it('does not take over window.api outside Tauri', () => {
-    window.api = electronApi;
+  it('installs the Tauri facade on window.api', () => {
+    const previousApi = {} as Window['api'];
+    window.api = previousApi;
 
-    expect(isTauriRuntime()).toBe(false);
     installTauriApi();
 
-    expect(window.api).toBe(electronApi);
-  });
-
-  it('installs the facade when the Tauri internals are present', () => {
-    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ =
-      {};
-    window.api = electronApi;
-
-    expect(isTauriRuntime()).toBe(true);
-    installTauriApi();
-
-    expect(window.api).not.toBe(electronApi);
+    expect(window.api).not.toBe(previousApi);
+    expect(window.api.getAppVersion).toEqual(expect.any(Function));
   });
 
   it('When looking up a dictionary word, then it invokes get_dictionary_entry_of_word', async () => {

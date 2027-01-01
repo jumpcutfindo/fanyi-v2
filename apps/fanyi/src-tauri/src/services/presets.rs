@@ -44,9 +44,9 @@ pub enum CustomPresetType {
     Custom,
 }
 
-/// The Electron renderer form omits `type` even though the shared TS type
-/// declares `type: 'custom'`. Treat it as optional so both existing Electron
-/// files and payloads carrying `type` round-trip without changing shape.
+/// Legacy preset files omit `type` even though the shared TS type declares
+/// `type: 'custom'`. Treat it as optional so both legacy files and payloads
+/// carrying `type` round-trip without changing shape.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CustomScreenshotPreset {
@@ -141,7 +141,7 @@ fn canonicalize_stored_keybinds(document: &mut serde_json::Map<String, serde_jso
     changed
 }
 
-/// Validates an Electron/Tauri presets document and adds `schemaVersion` when
+/// Validates a presets document and adds `schemaVersion` when
 /// it is missing. Legacy renderer-native keybinds are normalized once to the
 /// canonical accelerator format used by the renderer and shortcut runtime.
 /// Malformed JSON or missing/invalid fields return an error so startup fails
@@ -199,8 +199,7 @@ pub fn write_presets(
         .map_err(|error| format!("failed to save presets: {error}"))
 }
 
-/// Generates a UUID v4 id and appends the new preset, matching Electron's
-/// `addScreenshotPreset`.
+/// Generates a UUID v4 id and appends the new preset.
 pub fn add_preset(
     presets: &mut Vec<CustomScreenshotPreset>,
     payload: AddScreenshotPresetPayload,
@@ -435,8 +434,8 @@ mod tests {
     }
 
     #[test]
-    fn when_migrating_electron_presets_then_schema_version_and_canonical_keybind_are_added() {
-        let electron_fixture = br#"{
+    fn when_migrating_legacy_presets_then_schema_version_and_canonical_keybind_are_added() {
+        let legacy_fixture = br#"{
             "presets": [
                 {
                     "id": "5d7c1c3e-6a4f-4e1b-9c1d-2f5c8a7b9e01",
@@ -452,10 +451,10 @@ mod tests {
             ]
         }"#;
 
-        let migration = migrate(Some(electron_fixture)).expect("fixture should migrate");
+        let migration = migrate(Some(legacy_fixture)).expect("fixture should migrate");
         let document = serde_json::Value::Object(migration.document.clone());
         let original: serde_json::Value =
-            serde_json::from_slice(electron_fixture).expect("fixture is JSON");
+            serde_json::from_slice(legacy_fixture).expect("fixture is JSON");
 
         let mut expected = original.clone();
         expected["schemaVersion"] = serde_json::json!(SCHEMA_VERSION);
@@ -501,7 +500,7 @@ mod tests {
     #[test]
     fn when_migrating_the_same_presets_twice_then_it_is_idempotent() {
         let original = br#"{"presets":[{"id":"first","name":"First","description":"","options":{"type":"screen","sourceId":"screen:0"},"keybind":"Meta + Space"}]}"#;
-        let first = migrate(Some(original)).expect("electron fixture should migrate");
+        let first = migrate(Some(original)).expect("legacy fixture should migrate");
         let migrated_bytes = serde_json::to_vec(&serde_json::Value::Object(first.document))
             .expect("migrated document should serialize");
 
@@ -562,18 +561,18 @@ mod tests {
     }
 
     #[test]
-    fn when_parsing_an_electron_preset_without_type_then_it_round_trips_without_type() {
-        let electron_preset = br#"{
+    fn when_parsing_a_legacy_preset_without_type_then_it_round_trips_without_type() {
+        let legacy_preset = br#"{
             "id": "5d7c1c3e-6a4f-4e1b-9c1d-2f5c8a7b9e01",
             "name": "Main monitor",
             "description": "Slides on the primary display",
             "options": { "type": "screen", "sourceId": "screen:0:0" }
         }"#;
         let parsed: CustomScreenshotPreset =
-            serde_json::from_slice(electron_preset).expect("fixture should parse");
+            serde_json::from_slice(legacy_preset).expect("fixture should parse");
         let serialized = serde_json::to_value(&parsed).expect("preset should serialize");
         let expected: serde_json::Value =
-            serde_json::from_slice(electron_preset).expect("fixture is JSON");
+            serde_json::from_slice(legacy_preset).expect("fixture is JSON");
 
         assert_eq!(serialized, expected);
     }
