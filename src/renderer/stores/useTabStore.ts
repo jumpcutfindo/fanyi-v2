@@ -49,6 +49,7 @@ type TabStore = {
     tab: Omit<PreviewTab, 'id' | 'createdOn'>,
     options?: { setActive?: boolean }
   ) => void;
+  updatePreviewPreset: (preset: CustomScreenshotPreset) => void;
 };
 
 /**
@@ -172,4 +173,16 @@ export const useTabStore = create<TabStore>((set, get) => ({
 
     set({ previewTab: newPreviewTab });
   },
+  updatePreviewPreset: (preset) =>
+    set((prev) => {
+      if (!prev.previewTab) {
+        return prev;
+      }
+
+      const previewTab = { ...prev.previewTab, activePreset: preset };
+      const activeTab =
+        prev.activeTab?.id === prev.previewTab.id ? previewTab : prev.activeTab;
+
+      return { previewTab, activeTab };
+    }),
 }));
