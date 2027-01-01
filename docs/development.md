@@ -63,8 +63,12 @@ OCR models are provisioned into `apps/fanyi/src-tauri/resources/ocr/v6-small/`
 (PP-OCRv6 small detection, recognition, and charset; the downloaded payloads
 are gitignored while `README.md` and `SHA256SUMS` stay tracked). Dev reads them
 from that manifest path; production resolves them from Tauri's resource
-directory, which bundles only the model files plus `../THIRD-PARTY-NOTICES.md`
-and `../LICENSE-APACHE-2.0.txt`.
+directory, which bundles only the three model/charset files. Third-party
+notices and license texts are tracked at
+`apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md` and
+`apps/fanyi/src-tauri/resources/licenses/` and ship at the install root. See
+[packaging.md](./packaging.md) for the installer, resource layout, and
+verification steps.
 
 ## Main commands
 
@@ -79,6 +83,8 @@ Run from the repository root. The full script list lives in `package.json` and
 - `pnpm fix` - apply mechanical lint/format fixes; re-run `pnpm check` after.
 - `pnpm check:rust` - provision native OCR build inputs, then run the Rust gate
   (`fmt`, `clippy -D warnings`, `test`) for `apps/fanyi/src-tauri`.
+- `pnpm --filter fanyi tauri build` - build the release Windows NSIS installer
+  (requires `pnpm setup:rust`; see [packaging.md](./packaging.md)).
 - `pnpm build` - build OCR and package the Electron app; slow, avoid casually.
 
 ## Conventions — TypeScript / React

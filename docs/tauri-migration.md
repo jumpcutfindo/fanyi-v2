@@ -64,8 +64,8 @@ Tauri; Electron keeps its Python sidecar until S2-10.
 - OCR in Tauri is native and in-process (`services/ocr.rs`, `ocr-rs` 2.4.1 +
   static MNN, PP-OCRv6 small models provisioned into
   `src-tauri/resources/ocr/v6-small` with tracked checksums and
-  `ocr/THIRD-PARTY-NOTICES.md` + license, gitignored model payloads, and only
-  runtime model/notice files bundled).
+  `resources/THIRD-PARTY-NOTICES.md` + `resources/licenses/`, gitignored model
+  payloads, and only runtime model/notice/license files bundled).
   There is no OCR sidecar, `tauri-plugin-shell`, `externalBin`, temp PNG,
   process-tree kill, or idle shutdown. Dev reads models from the manifest
   `resources` directory; production reads them from `resource_dir()` under
@@ -88,12 +88,21 @@ Tauri; Electron keeps its Python sidecar until S2-10.
   uses `frizbee` Smith-Waterman fuzzy matching over normalized traditional,
   simplified, pinyin, and definition fields, and segmentation uses
   `jieba-rs` 0.12.1 (MIT) with embedded jieba words plus dictionary headwords.
+  Runtime third-party notices and license texts are listed in
+  [packaging.md](./packaging.md) and shipped under `resources/`.
   Behavior is recorded in [adr/0003-dictionary-in-rust.md](./adr/0003-dictionary-in-rust.md)
   (`space: "specific"` with `dictionaryId: "default"` searches the default
   dictionary, local ids search only that local dictionary, unknown ids return
   `[]`, and numeric pinyin queries such as `ni3 hao3` do not match converted
   pinyin). The facade revives dictionary dates to `Date` for list, create, and
   update responses; all dictionary and entry CRUD commands are wired.
+- Windows packaging: `tauri.conf.json` builds an NSIS `currentUser` installer
+  with the Fanyi icon, only runtime resources (CEDICT, OCR models, root
+  `THIRD-PARTY-NOTICES.md` + `licenses/`), and WebView2
+  `downloadBootstrapper`; uninstall preserves `%APPDATA%/fanyi` unless the
+  user explicitly opts in to deleting app data. See
+  [packaging.md](./packaging.md) for build/verify steps and sizes; macOS
+  signing/notarization/TCC/DMG remain deferred.
 - Native OCR build inputs and model payloads are provisioned outside Cargo by
   `scripts/provision-rust.mjs` (pinned MNN prebuilt + libclang + PP-OCRv6
   small models, verified by SHA-256; native tools cache under

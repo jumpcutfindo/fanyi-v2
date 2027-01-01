@@ -83,10 +83,12 @@ Latin-script languages including Finnish.
     explicitly; `pnpm check:rust` provisions automatically before
     fmt/clippy/test.
 - **Licensing:** `ocr-rs`, MNN, and the PaddleOCR models/charsets are
-  Apache-2.0. Consolidated attribution and the Apache-2.0 text live in
-  `apps/fanyi/src-tauri/resources/ocr/THIRD-PARTY-NOTICES.md` and
-  `LICENSE-APACHE-2.0.txt`, with model checksums in
-  `resources/ocr/v6-small/`.
+  Apache-2.0. Consolidated attribution and license texts live in
+  `apps/fanyi/src-tauri/resources/THIRD-PARTY-NOTICES.md` and
+  `resources/licenses/` (Apache-2.0 plus the MIT licenses for `jieba-rs`,
+  `pinyin_pro`, and `frizbee`), with model checksums in
+  `resources/ocr/v6-small/` and packaging details in
+  [packaging.md](../packaging.md).
 
 ## Consequences
 
@@ -104,9 +106,11 @@ Latin-script languages including Finnish.
   `libclang-dev`; Windows Rust CI runs the same provisioning script.
 - Model payloads in `apps/fanyi/src-tauri/resources/ocr/v6-small/` are
   downloaded at provision time from a pinned commit with pinned SHA-256 values;
-  checksums, README, notices, and license remain tracked. Tauri's
-  `bundle.resources` maps only the runtime model files plus the notices and
-  license (not the README/SHA256SUMS); packaging is verified in S2-9.
+  checksums, README, notices, and licenses remain tracked. Tauri's
+  `bundle.resources` maps only the runtime model files plus the root
+  `THIRD-PARTY-NOTICES.md` and `licenses/` (not the README/SHA256SUMS); the
+  Windows NSIS installer is built and verified in
+  [packaging.md](../packaging.md).
 - Future language packs add recognizer/charset assets and a profile entry
   without changing the service/command API; accuracy on real Fanyi UI captures
   should still be checked as the corpus grows.

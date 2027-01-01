@@ -86,10 +86,39 @@ isolated dev data):
 
 ## Manual package verification
 
-The automated gate does not exercise packaging or real OCR. Verify manually
-when changing packaging, the OCR sidecar, or shipped resources:
+The automated gate does not exercise packaging or a packaged real OCR run.
+Verify manually when changing packaging, shipped resources, the installer, or
+the OCR sidecar; see [packaging.md](../packaging.md) for the resource layout,
+NSIS behavior, sizes, and notices.
 
-- `pnpm build:ocr && pnpm build:fanyi` produces the installer (see
+Tauri Windows NSIS:
+
+- Run `pnpm setup:rust` once, then `pnpm --filter fanyi tauri build`; confirm
+  the installer is produced at
+  `apps/fanyi/src-tauri/target/release/bundle/nsis/Fanyi_<version>_x64-setup.exe`.
+  `7z l <installer>` should list `fanyi.exe`, `cedict_ts.u8`,
+  `THIRD-PARTY-NOTICES.md`, `licenses/*`, `ocr/v6-small/*`, and
+  `uninstall.exe`, with no README/SHA256SUMS, `fanyi_ocr`, Python runtime, or
+  sidecar payloads.
+- To smoke-test the packaged app without touching production `%APPDATA%/fanyi`
+  or an existing Fanyi install, build a temporary variant with `--config`
+  overriding `productName` and `identifier` (for example `Fanyi Smoke` and
+  `fanyi-s2-9-smoke`), install silently with `/S`, and launch it. Confirm the
+  Dictionaries page shows `Default (CEDICT)` with `117392 words`, search `你好`
+  returns `hello; hi`, OCR on the safe Chinese fixture returns words and
+  dictionary translations, and local dictionaries write under the smoke data
+  directory. Confirm no `fanyi_ocr`/Python process appears and production
+  `%APPDATA%/fanyi` is unchanged. Uninstall the smoke build and confirm its
+  data directory is preserved by default; the uninstaller only deletes app
+  data when "Delete the application data" or `/DELETEAPPDATA` is chosen.
+- Do not install the real package over an existing production Fanyi install
+  unless you are intentionally validating the cutover. Use the installer's
+  default `currentUser` path `%LOCALAPPDATA%\Fanyi` and back up
+  `%APPDATA%\fanyi` before destructive uninstall checks.
+
+Electron:
+
+- `pnpm build:ocr && pnpm build:fanyi` produces the Electron installer (see
   `apps/fanyi/electron-builder.json5`).
 - Install and launch the packaged app; confirm CEDICT loads from resources
   outside `app.asar` and the OCR executable starts from resources.

@@ -28,8 +28,11 @@
     "targets": ["nsis"],
     "resources": {
       "../public/cedict_ts.u8": "cedict_ts.u8",
-      "resources/ocr/THIRD-PARTY-NOTICES.md": "ocr/THIRD-PARTY-NOTICES.md",
-      "resources/ocr/LICENSE-APACHE-2.0.txt": "ocr/LICENSE-APACHE-2.0.txt",
+      "resources/THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "resources/licenses/LICENSE-APACHE-2.0.txt": "licenses/LICENSE-APACHE-2.0.txt",
+      "resources/licenses/LICENSE-MIT-jieba-rs.txt": "licenses/LICENSE-MIT-jieba-rs.txt",
+      "resources/licenses/LICENSE-MIT-pinyin_pro.txt": "licenses/LICENSE-MIT-pinyin_pro.txt",
+      "resources/licenses/LICENSE-MIT-frizbee.txt": "licenses/LICENSE-MIT-frizbee.txt",
       "resources/ocr/v6-small/PP-OCRv6_small_det.mnn": "ocr/v6-small/PP-OCRv6_small_det.mnn",
       "resources/ocr/v6-small/PP-OCRv6_small_rec.mnn": "ocr/v6-small/PP-OCRv6_small_rec.mnn",
       "resources/ocr/v6-small/ppocr_keys_v6_small.txt": "ocr/v6-small/ppocr_keys_v6_small.txt"
@@ -40,6 +43,17 @@
       "icons/128x128@2x.png",
       "icons/icon.ico",
       "icons/icon.icns"
-    ]
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    }
   }
 }
