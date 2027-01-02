@@ -84,6 +84,21 @@
   }
 }
 
+@keyframes word-highlight-pulse {
+  from {
+    box-shadow: 0 0 0 0 var(--highlight-ring);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .word-highlight {
+    animation: word-highlight-pulse 900ms ease-out;
+  }
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;

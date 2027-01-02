@@ -70,6 +70,7 @@
   --border: var(--neutral-200);
   --input: var(--neutral-300);
   --ring: var(--brand-500);
+  --highlight-ring: color-mix(in oklab, var(--brand-500) 45%, transparent);
   --overlay: oklch(0.145 0.02 268 / 55%);
 
   --sidebar: var(--neutral-100);
@@ -117,6 +118,7 @@
   --border: oklch(0.305 0.025 268);
   --input: oklch(0.345 0.025 268);
   --ring: var(--brand-400);
+  --highlight-ring: color-mix(in oklab, var(--brand-400) 35%, transparent);
   --overlay: oklch(0.08 0.012 268 / 70%);
 
   --sidebar: oklch(0.155 0.016 268);

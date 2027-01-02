@@ -1,5 +1,5 @@
 import { MessageSquareMore, MessageSquareWarning } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 
@@ -10,7 +10,7 @@ import { Button } from '@renderer/components/ui/Button';
 import { ExternalTranslation } from '@renderer/features/translation/components/ExternalTranslation';
 import { cn } from '@renderer/lib/utils';
 
-const highlightClass = ['bg-selected', 'text-selected-foreground'];
+const HIGHLIGHT_DURATION_MS = 1500;
 
 interface TranslationListProps {
   ocrResult: OcrResult;
@@ -18,77 +18,46 @@ interface TranslationListProps {
 }
 
 export function TranslationList({ translations }: TranslationListProps) {
-  const itemsRef = useRef<Record<string, HTMLButtonElement>>({});
   const virtuosoRef = useRef<VirtuosoHandle>(null);
+  const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
 
   const uniqueEntries = useMemo(
     () => [...new Set(translations)],
     [translations]
   );
 
-  const visibleIndices = useRef<{
-    start: number;
-    end: number;
-  }>({
-    start: 0,
-    end: 0,
-  });
-
   const [activeWord, setActiveWord] = useState<string | null>(null);
   const [hoveredWord, setHoveredWord] = useState<DictionaryEntry | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<DictionaryEntry | null>(
     null
   );
+  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimeoutRef.current) {
+        clearTimeout(highlightTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const scrollToEntry = (index: number) => {
-    if (virtuosoRef.current) {
-      virtuosoRef.current.scrollToIndex({
-        index,
-        align: 'center',
-        behavior: 'smooth',
-      });
+    virtuosoRef.current?.scrollToIndex({
+      index,
+      align: 'center',
+      behavior: 'auto',
+    });
+
+    setHighlightedIndex(index);
+    if (highlightTimeoutRef.current) {
+      clearTimeout(highlightTimeoutRef.current);
     }
-
-    // Handle highlighting
-    // We need some delay before adding the highlight due to the virtual list
-    //
-    // The delay is calculated based on the distance from current position to
-    // the new position
-    // - If the index lies within the visible range, the delay is 0
-    // - If the index lies outside the visible range, the delay is calculated
-
-    const hasHighlightDelay =
-      index <= visibleIndices.current.start ||
-      index > visibleIndices.current.end;
-
-    const highlightDelay = hasHighlightDelay
-      ? Math.min(
-          Math.max(
-            Math.abs(
-              (visibleIndices.current.end + visibleIndices.current.start) / 2 -
-                index
-            ) * 20,
-            500
-          ),
-          900
-        )
-      : 0;
-
-    setTimeout(() => {
-      if (itemsRef.current[uniqueEntries[index].simplified]) {
-        const element = itemsRef.current[uniqueEntries[index].simplified];
-
-        requestAnimationFrame(() => {
-          // Add highlight to element
-          element.classList.add(...highlightClass);
-
-          // Remove after some delay
-          setTimeout(() => {
-            element.classList.remove(...highlightClass);
-          }, 1500);
-        });
-      }
-    }, highlightDelay);
+    highlightTimeoutRef.current = setTimeout(() => {
+      setHighlightedIndex(null);
+      highlightTimeoutRef.current = null;
+    }, HIGHLIGHT_DURATION_MS);
   };
 
   return (
@@ -165,9 +134,9 @@ export function TranslationList({ translations }: TranslationListProps) {
               return (
                 <DictionaryEntryCard
                   className={cn('mx-2 pb-1', index === 0 && 'pt-2')}
-                  ref={(ref) => (itemsRef.current[entry.simplified] = ref)}
                   entry={entry}
                   isSelected={selectedEntry === entry}
+                  isHighlighted={index === highlightedIndex}
                   handleSelect={setSelectedEntry}
                 />
               );

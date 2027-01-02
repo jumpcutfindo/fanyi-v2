@@ -208,7 +208,7 @@ if (!themeBlock) {
     }
   }
 
-  const unmappedAllowed = new Set(['--scrollbar-thumb']);
+  const unmappedAllowed = new Set(['--highlight-ring', '--scrollbar-thumb']);
   for (const name of semanticRootVars) {
     if (!mappedVars.has(name) && !unmappedAllowed.has(name)) {
       issues.push(
