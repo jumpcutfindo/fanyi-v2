@@ -13,7 +13,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -126,8 +126,32 @@ async function downloadVerified(url, destination, expectedSha256) {
   writeFileSync(destination, bytes);
 }
 
+function tarExecutable() {
+  if (process.platform === 'win32') {
+    // Windows ships bsdtar, which can extract the zip archives above. PATH may
+    // resolve to GNU tar (for example, from Git Bash), which cannot read zip.
+    const systemTar = join(
+      process.env.SystemRoot ?? 'C:\\Windows',
+      'System32',
+      'tar.exe'
+    );
+    if (existsSync(systemTar)) {
+      return systemTar;
+    }
+  }
+  return 'tar';
+}
+
 function extractArchive(archivePath, stagingDirectory) {
-  execFileSync('tar', ['-xf', archivePath, '-C', stagingDirectory], {
+  // Run from the staging directory with a relative archive path. GNU tar on
+  // Windows parses an absolute `C:\...` argument as a remote host, and the
+  // relative path works the same with bsdtar and Unix tar.
+  const archiveFromStaging = relative(stagingDirectory, archivePath).replaceAll(
+    '\\',
+    '/'
+  );
+  execFileSync(tarExecutable(), ['-xf', archiveFromStaging], {
+    cwd: stagingDirectory,
     stdio: 'pipe',
   });
 }
