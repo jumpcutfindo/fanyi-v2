@@ -14,14 +14,14 @@ interface DictionaryEntryCardProps {
   entry: DictionaryEntry;
   handleSelect?: (entry: DictionaryEntry) => void;
   isSelected?: boolean;
-  ref?: (ref: HTMLButtonElement) => void;
+  isHighlighted?: boolean;
   className?: string;
 }
 
 export function DictionaryEntryCard({
-  ref,
   entry,
   isSelected,
+  isHighlighted,
   handleSelect,
   className,
 }: DictionaryEntryCardProps) {
@@ -69,10 +69,12 @@ export function DictionaryEntryCard({
     <div className={cn('pb-1', className)}>
       <button
         type="button"
-        ref={ref}
         className={cn(
           'bg-card hover:bg-muted flex h-fit w-full cursor-pointer flex-row items-center gap-4 rounded-md border px-4 py-2 text-start transition-all',
-          isSelected ? 'border-primary' : ''
+          isSelected ? 'border-primary' : '',
+          isHighlighted
+            ? 'word-highlight border-accent dark:border-primary dark:bg-accent'
+            : ''
         )}
         onClick={() => handleSelect?.(entry)}
       >

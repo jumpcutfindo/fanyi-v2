@@ -57,6 +57,8 @@
 
   --ring: oklch(0.708 0 0);
 
+  --highlight-ring: color-mix(in oklab, var(--accent) 45%, transparent);
+
   --chart-1: oklch(0.646 0.222 41.116);
 
   --chart-2: oklch(0.6 0.118 184.704);
@@ -152,6 +154,7 @@ body {
   --border: oklch(30.729% 0.05001 264.735);
   --input: oklch(30.729% 0.05001 264.735);
   --ring: oklch(0.556 0 0);
+  --highlight-ring: color-mix(in oklab, var(--primary) 35%, transparent);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -181,6 +184,21 @@ body {
   ::-webkit-scrollbar-thumb {
     background-color: darkgrey;
     border-radius: 20px;
+  }
+}
+
+@keyframes word-highlight-pulse {
+  from {
+    box-shadow: 0 0 0 0 var(--highlight-ring);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .word-highlight {
+    animation: word-highlight-pulse 900ms ease-out;
   }
 }
 
