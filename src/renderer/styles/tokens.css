@@ -4,6 +4,12 @@
  * Raw colour values belong only in this file. Components consume semantic
  * tokens through Tailwind utilities (for example `bg-primary`) and must not
  * use palette values directly.
+ *
+ * The brand ramp is Fanyi's own and stays shared across themes. Surface,
+ * interaction, border, and status colours are adapted from OpenChamber:
+ * `openchamber-light` for the warm paper light theme and `opencode-dark` for
+ * the neutral dark theme. Primary, selection, focus, and highlight roles stay
+ * anchored on the Fanyi brand ramp.
  */
 
 :root {
@@ -20,115 +26,101 @@
   --brand-900: oklch(0.3 0.12 268);
   --brand-950: oklch(0.22 0.075 268);
 
-  /* Cool ink neutrals shared by both themes. */
-  --neutral-0: oklch(1 0 0);
-  --neutral-50: oklch(0.978 0.005 268);
-  --neutral-100: oklch(0.955 0.008 268);
-  --neutral-200: oklch(0.915 0.012 268);
-  --neutral-300: oklch(0.855 0.016 268);
-  --neutral-400: oklch(0.69 0.024 268);
-  --neutral-500: oklch(0.56 0.028 268);
-  --neutral-600: oklch(0.45 0.028 268);
-  --neutral-700: oklch(0.37 0.028 268);
-  --neutral-800: oklch(0.28 0.026 268);
-  --neutral-900: oklch(0.205 0.024 268);
-  --neutral-950: oklch(0.145 0.02 268);
-
   --radius: 0.625rem;
 }
 
 :root {
   color-scheme: light;
 
-  --background: var(--neutral-50);
-  --foreground: var(--neutral-950);
+  --background: #fdfcfa;
+  --foreground: #262521;
 
-  --card: var(--neutral-50);
-  --card-foreground: var(--neutral-950);
-  --popover: var(--neutral-0);
-  --popover-foreground: var(--neutral-950);
+  --card: #fdfcfa;
+  --card-foreground: #262521;
+  --popover: #f3f2f0;
+  --popover-foreground: #262521;
 
   --primary: var(--brand-600);
-  --primary-foreground: var(--neutral-0);
-  --secondary: var(--neutral-200);
-  --secondary-foreground: var(--neutral-900);
-  --muted: var(--neutral-100);
-  --muted-foreground: var(--neutral-600);
-  --accent: var(--neutral-200);
-  --accent-foreground: var(--neutral-950);
+  --primary-foreground: #ffffff;
+  --secondary: #00000014;
+  --secondary-foreground: #262521;
+  --muted: #f7f6f4;
+  --muted-foreground: #696960;
+  --accent: #0000000a;
+  --accent-foreground: #262521;
 
   --selected: var(--brand-100);
   --selected-foreground: var(--brand-700);
   --selected-border: var(--brand-500);
 
-  --destructive: oklch(0.56 0.22 27);
-  --destructive-foreground: var(--neutral-0);
-  --success: oklch(0.48 0.13 152);
-  --warning: oklch(0.52 0.12 70);
-  --info: var(--brand-600);
+  --destructive: #b7493f;
+  --destructive-foreground: #fdfcfa;
+  --success: #517734;
+  --warning: #886914;
+  --info: #2c6ebd;
 
-  --border: var(--neutral-200);
-  --input: var(--neutral-300);
+  --border: #e5e1debf;
+  --input: #cbc7c2;
   --ring: var(--brand-500);
   --highlight-ring: color-mix(in oklab, var(--brand-500) 45%, transparent);
-  --overlay: oklch(0.145 0.02 268 / 55%);
+  --overlay: #39393420;
 
-  --sidebar: var(--neutral-50);
-  --sidebar-foreground: var(--neutral-950);
+  --sidebar: #fdfcfa;
+  --sidebar-foreground: #262521;
   --sidebar-primary: var(--brand-600);
-  --sidebar-primary-foreground: var(--neutral-0);
-  --sidebar-accent: var(--neutral-200);
-  --sidebar-accent-foreground: var(--neutral-950);
-  --sidebar-border: var(--neutral-200);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #0000000a;
+  --sidebar-accent-foreground: #262521;
+  --sidebar-border: #e5e1debf;
   --sidebar-ring: var(--brand-500);
 
-  --scrollbar-thumb: var(--neutral-400);
+  --scrollbar-thumb: #cbc7c2;
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: oklch(0.17 0.016 268);
-  --foreground: oklch(0.965 0.006 268);
+  --background: #161616;
+  --foreground: #ededed;
 
-  --card: oklch(0.215 0.02 268);
-  --card-foreground: oklch(0.965 0.006 268);
-  --popover: oklch(0.25 0.023 268);
-  --popover-foreground: oklch(0.965 0.006 268);
+  --card: #1c1c1c;
+  --card-foreground: #ededed;
+  --popover: #1f1f1f;
+  --popover-foreground: #ededed;
 
   --primary: var(--brand-400);
   --primary-foreground: var(--brand-950);
-  --secondary: oklch(0.265 0.028 268);
-  --secondary-foreground: oklch(0.965 0.006 268);
-  --muted: oklch(0.195 0.017 268);
-  --muted-foreground: oklch(0.72 0.02 268);
-  --accent: oklch(0.285 0.028 268);
-  --accent-foreground: oklch(0.965 0.006 268);
+  --secondary: #ffffff13;
+  --secondary-foreground: #ededed;
+  --muted: #0a0a0a;
+  --muted-foreground: #8a8a8a;
+  --accent: #ffffff0e;
+  --accent-foreground: #ededed;
 
   --selected: var(--brand-900);
   --selected-foreground: var(--brand-100);
   --selected-border: var(--brand-400);
 
-  --destructive: oklch(0.7 0.19 24);
-  --destructive-foreground: oklch(0.18 0.03 25);
-  --success: oklch(0.78 0.15 152);
-  --warning: oklch(0.82 0.14 82);
-  --info: var(--brand-300);
+  --destructive: #f17471;
+  --destructive-foreground: #161616;
+  --success: #6bd586;
+  --warning: #f2cf76;
+  --info: #7698fd;
 
-  --border: oklch(0.305 0.025 268);
-  --input: oklch(0.345 0.025 268);
+  --border: #ffffff0c;
+  --input: #ffffff33;
   --ring: var(--brand-400);
   --highlight-ring: color-mix(in oklab, var(--brand-400) 35%, transparent);
-  --overlay: oklch(0.08 0.012 268 / 70%);
+  --overlay: #0a0a0ab3;
 
-  --sidebar: oklch(0.155 0.016 268);
-  --sidebar-foreground: oklch(0.965 0.006 268);
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #ededed;
   --sidebar-primary: var(--brand-400);
   --sidebar-primary-foreground: var(--brand-950);
-  --sidebar-accent: oklch(0.255 0.028 268);
-  --sidebar-accent-foreground: oklch(0.965 0.006 268);
-  --sidebar-border: oklch(0.28 0.025 268);
+  --sidebar-accent: #ffffff0e;
+  --sidebar-accent-foreground: #ededed;
+  --sidebar-border: #ffffff0c;
   --sidebar-ring: var(--brand-400);
 
-  --scrollbar-thumb: var(--neutral-600);
+  --scrollbar-thumb: #ffffff33;
 }

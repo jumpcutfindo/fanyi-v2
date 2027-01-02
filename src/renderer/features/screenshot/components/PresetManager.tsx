@@ -93,7 +93,7 @@ function PresetItem({ preset, handleSelect, isActive }: PresetItemProps) {
           'focus-visible:ring-ring flex w-full flex-col gap-2 rounded-md border p-2.5 text-start transition-colors hover:cursor-pointer focus-visible:ring-2 focus-visible:outline-none',
           isActive
             ? 'border-selected-border bg-selected text-selected-foreground hover:bg-selected/80'
-            : 'bg-card hover:bg-accent/60'
+            : 'bg-card hover:bg-accent'
         )}
         onClick={handleSelect}
       >

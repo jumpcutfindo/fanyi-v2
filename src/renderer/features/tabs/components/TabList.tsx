@@ -44,7 +44,7 @@ export function TabList() {
     : 'lg:min-w-48 sm:min-w-32';
 
   return (
-    <div className={cn(tabListClass, 'bg-muted dark:bg-background border-b')}>
+    <div className={cn(tabListClass, 'bg-muted border-b')}>
       {allTabs.map((tab, index) => (
         <TabItem
           key={tab.id}
@@ -128,8 +128,8 @@ export function TabItem({
                   disabled ? 'cursor-not-allowed' : 'cursor-pointer',
                   disabled && !isPreview ? 'opacity-40' : '',
                   isActive
-                    ? 'border-b-primary bg-card text-foreground dark:bg-muted'
-                    : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground border-b-transparent'
+                    ? 'border-b-primary bg-card text-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground border-b-transparent'
                 )}
                 onClick={handleSelect}
                 disabled={disabled}

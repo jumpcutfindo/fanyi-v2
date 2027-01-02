@@ -1,8 +1,8 @@
 # Design system
 
-Fanyi's visual language is a quiet, precise desktop tool: cool ink neutrals,
-one confident blue, compact controls, and neutral workspaces so screenshots
-and translations stay the focus.
+Fanyi's visual language is a quiet, precise desktop tool: warm paper neutrals
+in light mode, neutral dark surfaces, one confident blue, compact controls,
+and restrained workspaces so screenshots and translations stay the focus.
 
 ## Token layers
 
@@ -12,9 +12,14 @@ rest of the renderer consumes semantic tokens through Tailwind utilities
 exposed by `@theme inline` in
 [`src/renderer/index.css`](../src/renderer/index.css).
 
-- **Primitives** are the shared `--brand-*` and `--neutral-*` ramps. The brand
-  ramp is anchored on the blue in the Fanyi icon (`#2d41f0`); the neutral ramp
-  carries a low-chroma ink tint so light and dark feel like one product.
+- **Primitives** are the shared `--brand-*` ramp anchored on the blue in the
+  Fanyi icon (`#2d41f0`), plus the radius. Brand primary, selection, focus, and
+  highlight roles stay on that ramp in both themes.
+- **Borrowed surfaces and status roles** follow OpenChamber's
+  `openchamber-light` theme for the warm paper light surfaces and
+  OpenCode's `opencode-dark` theme for the neutral dark surfaces. Borders,
+  interaction tints, statuses, and elevated surfaces come from those themes
+  too; only the brand-driven roles use Fanyi colours.
 - **Semantic tokens** name intent, not appearance. Every semantic token is
   defined in both `:root` and `.dark`; dark mode does not redefine shared
   primitives. Components use the semantic names, never ramp steps.
@@ -35,8 +40,9 @@ exposed by `@theme inline` in
 - `primary` is the brand action colour: primary buttons, checked controls,
   links, and focus emphasis. Dark mode uses a lighter brand tone with a dark
   foreground; do not reuse the light-mode fill on dark surfaces.
-- `accent` is a subtle neutral interaction surface for hover and menu focus.
-  It must not carry the saturated brand colour.
+- `accent` and `secondary` are translucent neutral interaction tints for
+  hover, menu focus, and quiet controls. They must not carry the saturated
+  brand colour.
 - `selected`, `selected-foreground`, and `selected-border` describe active
   navigation, selected rows/cards, active tabs, and word highlights.
 - `destructive`, `success`, `warning`, and `info` describe state. They are not

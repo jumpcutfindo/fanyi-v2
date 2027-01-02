@@ -177,7 +177,7 @@ function collectBlockVars(selectorPattern) {
 const rootVars = collectBlockVars(/:root\s*\{([^}]*)\}/g);
 const darkVars = collectBlockVars(/\.dark\s*\{([^}]*)\}/g);
 const isSharedPrimitive = (name) =>
-  /^--(?:brand|neutral)-/.test(name) || name === '--radius';
+  name.startsWith('--brand-') || name === '--radius';
 
 const semanticRootVars = [...rootVars.keys()].filter(
   (name) => !isSharedPrimitive(name)

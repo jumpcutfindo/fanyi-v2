@@ -73,7 +73,7 @@ export function DictionaryEntryCard({
           'focus-visible:ring-ring flex h-fit w-full cursor-pointer flex-row items-center gap-4 rounded-md border px-4 py-2 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none',
           isSelected || isHighlighted
             ? 'border-selected-border bg-selected/60 hover:bg-selected/80'
-            : 'bg-card hover:bg-accent/60',
+            : 'bg-card hover:bg-accent',
           isHighlighted ? 'word-highlight' : ''
         )}
         onClick={() => handleSelect?.(entry)}
