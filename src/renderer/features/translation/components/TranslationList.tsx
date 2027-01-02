@@ -7,7 +7,7 @@ import { DictionaryEntry } from '@shared/types/dictionary';
 import { OcrResult } from '@shared/types/ocr';
 import { DictionaryEntryCard } from '@renderer/components/DictionaryEntryCard';
 import { Button } from '@renderer/components/ui/Button';
-import { ExternalTranslation } from '@renderer/features/translation/components/ExternalTranslation';
+import { WordDetailsPanel } from '@renderer/features/translation/components/WordDetailsPanel';
 import { cn } from '@renderer/lib/utils';
 
 const HIGHLIGHT_DURATION_MS = 1500;
@@ -95,6 +95,7 @@ export function TranslationList({ translations }: TranslationListProps) {
                     )}
                     onClick={() => {
                       setActiveWord(t.simplified);
+                      setSelectedEntry(t);
                       scrollToEntry(index);
                     }}
                     onMouseOver={() => setHoveredWord(t)}
@@ -153,7 +154,7 @@ export function TranslationList({ translations }: TranslationListProps) {
       </Panel>
       <PanelResizeHandle className="flex h-full items-center border-e hover:border-e-black/20" />
       <Panel minSize={25} defaultSize={44} collapsible>
-        <ExternalTranslation entry={selectedEntry} />
+        <WordDetailsPanel entry={selectedEntry} />
       </Panel>
     </PanelGroup>
   );

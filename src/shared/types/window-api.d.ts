@@ -19,6 +19,7 @@ import type {
   ScreenshotSource,
   TriggerScreenshotWithPresetPayload,
 } from '@shared/types/screenshot';
+import type { WordDetails, WordDetailsQuery } from '@shared/types/word-details';
 
 declare global {
   interface Window {
@@ -51,6 +52,7 @@ declare global {
       getScreenshotSources: () => Promise<ScreenshotSource[]>;
 
       getDictionaryEntryOfWord(word: string): Promise<DictionaryEntry | null>;
+      getWordDetails(query: WordDetailsQuery): Promise<WordDetails | null>;
       createDictionaryEntry(
         dictionaryId: string,
         entry: CreateDictionaryEntryPayload

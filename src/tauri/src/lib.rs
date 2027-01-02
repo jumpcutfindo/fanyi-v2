@@ -130,6 +130,7 @@ pub fn run() {
             open_external_link,
             services::ocr::get_ocr_status,
             services::translator::perform_ocr_with_screenshot,
+            services::word_details::get_word_details,
             services::dictionary::get_dictionary_entry_of_word,
             services::dictionary::search_dictionaries,
             services::dictionary::get_dictionaries,
@@ -181,9 +182,14 @@ pub fn run() {
                 ocr_service.clone(),
                 dictionary_service.clone(),
             );
+            let word_details_service = match services::word_details::create_service() {
+                Ok(service) => service,
+                Err(error) => exit_on_startup_error(error),
+            };
             app.manage(ocr_service);
             app.manage(dictionary_service);
             app.manage(translator_service);
+            app.manage(word_details_service);
 
             let preferences = {
                 let stores = app.state::<services::Stores>();

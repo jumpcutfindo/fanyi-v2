@@ -62,8 +62,9 @@ Tracked files under `src/tauri/resources/` ship at the install root:
 
 - `THIRD-PARTY-NOTICES.md` covers the native runtime components: `ocr-rs`
   2.4.1, MNN prebuilt, PaddleOCR PP-OCRv6 small models/charset (all
-  Apache-2.0), and `jieba-rs` 0.12.1, `pinyin_pro` 3.29.4, `frizbee` 0.13.0,
-  `tauri-plugin-log` 2.10.2, and `log` 0.4.35 (all MIT).
+  Apache-2.0), `jieba-rs` 0.12.1, `pinyin_pro` 3.29.4, `frizbee` 0.13.0,
+  `tauri-plugin-log` 2.10.2, and `log` 0.4.35 (all MIT), plus `reqwest`
+  0.13.5 and `native-tls` 0.2.18 (MIT OR Apache-2.0).
 - `licenses/LICENSE-APACHE-2.0.txt` contains the Apache-2.0 license text.
 - `licenses/LICENSE-MIT-jieba-rs.txt`, `LICENSE-MIT-pinyin_pro.txt`,
   `LICENSE-MIT-frizbee.txt`, `LICENSE-MIT-tauri-plugin-log.txt`, and

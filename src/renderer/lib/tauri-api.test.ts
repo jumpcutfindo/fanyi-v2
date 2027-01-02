@@ -2,6 +2,7 @@ import { Buffer } from 'buffer';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildWordDetails } from '../../test/data/wordDetails';
 import { createTauriApi, installTauriApi } from './tauri-api';
 
 import {
@@ -18,6 +19,7 @@ import {
   CustomScreenshotPreset,
   TriggerScreenshotWithPresetPayload,
 } from '@shared/types/screenshot';
+import { WordDetailsQuery } from '@shared/types/word-details';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
@@ -107,6 +109,19 @@ describe('Tauri API facade', () => {
     expect(invoke).toHaveBeenCalledWith('get_dictionary_entry_of_word', {
       word: '你好',
     });
+  });
+
+  it('When looking up word details, then it invokes get_word_details with the query', async () => {
+    const api = createTauriApi();
+    const query: WordDetailsQuery = { simplified: '委屈', traditional: '委屈' };
+    const details = buildWordDetails({
+      simplified: query.simplified,
+      traditional: query.traditional,
+    });
+    vi.mocked(invoke).mockResolvedValueOnce(details);
+
+    await expect(api.getWordDetails(query)).resolves.toEqual(details);
+    expect(invoke).toHaveBeenCalledWith('get_word_details', { query });
   });
 
   it('When searching dictionaries, then it invokes search_dictionaries with the query and options', async () => {

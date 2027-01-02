@@ -18,6 +18,7 @@ import {
   ScreenshotSource,
   TriggerScreenshotWithPresetPayload,
 } from '@shared/types/screenshot';
+import { WordDetails, WordDetailsQuery } from '@shared/types/word-details';
 
 type SerializedDictionaryMinimal = Omit<
   DictionaryMinimal,
@@ -110,6 +111,8 @@ export function createTauriApi(): Window['api'] {
 
     getDictionaryEntryOfWord: (word) =>
       invoke<DictionaryEntry | null>('get_dictionary_entry_of_word', { word }),
+    getWordDetails: (query: WordDetailsQuery) =>
+      invoke<WordDetails | null>('get_word_details', { query }),
     createDictionaryEntry: (
       dictionaryId: string,
       entry: CreateDictionaryEntryPayload
