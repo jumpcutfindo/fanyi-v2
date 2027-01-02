@@ -72,6 +72,15 @@ Tracked files under `src/tauri/resources/` ship at the install root:
 Update the notice table and license files when adding a runtime dependency;
 keep the source metadata tracked and model payloads provisioned.
 
+## Release builds
+
+Publishing a GitHub release triggers `.github/workflows/release.yml`. The
+workflow checks out the release tag, requires it to equal
+`v<version>` from `src/tauri/tauri.conf.json`, builds the Windows NSIS
+installer on `windows-latest`, and attaches the installer plus
+`SHA256SUMS.txt` to the release. Releases created by `GITHUB_TOKEN` do not
+trigger the workflow, and the workflow must exist on the default branch.
+
 ## Verification
 
 The automated gate does not exercise packaging or a packaged real OCR run.

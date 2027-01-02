@@ -2,8 +2,9 @@
 
 ## Setup
 
-Toolchain versions are pinned in `.nvmrc`, `package.json`, and CI
-(`.github/workflows/main.yml`). From the repository root:
+Toolchain versions are pinned in `.nvmrc`, `package.json`, and the CI
+workflows (`.github/workflows/main.yml`, `.github/workflows/release.yml`). From
+the repository root:
 
 1. Run `pnpm install`.
 2. Run `pnpm setup:rust` once to provision native OCR build inputs and models
