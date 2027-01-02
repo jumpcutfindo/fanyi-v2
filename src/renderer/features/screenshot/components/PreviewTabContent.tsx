@@ -143,7 +143,7 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
   };
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center gap-8">
+    <div className="bg-preview relative flex h-full w-full flex-col items-center gap-8">
       <div
         className={cn(
           'flex h-0 grow items-center justify-center',

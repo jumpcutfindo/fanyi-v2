@@ -42,7 +42,7 @@
 
   --primary: var(--brand-600);
   --primary-foreground: #ffffff;
-  --secondary: #00000014;
+  --secondary: #ffffff;
   --secondary-foreground: #262521;
   --muted: #f7f6f4;
   --muted-foreground: #696960;
@@ -63,6 +63,7 @@
   --input: #cbc7c2;
   --ring: var(--brand-500);
   --highlight-ring: color-mix(in oklab, var(--brand-500) 45%, transparent);
+  --preview: #f7f6f4;
   --overlay: #39393420;
 
   --sidebar: #fdfcfa;
@@ -111,6 +112,7 @@
   --input: #e8ebff40;
   --ring: var(--brand-400);
   --highlight-ring: color-mix(in oklab, var(--brand-400) 35%, transparent);
+  --preview: #04050a;
   --overlay: #090a0eb3;
 
   --sidebar: #090a0e;

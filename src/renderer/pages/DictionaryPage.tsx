@@ -92,7 +92,7 @@ export function DictionaryPage() {
       <SidebarContainer className="min-w-70">
         <DictionaryManager />
       </SidebarContainer>
-      <div className="bg-card flex w-full flex-col gap-4">
+      <div className="bg-sidebar flex w-full flex-col gap-4">
         <div className="mx-4 mt-4 flex h-6 flex-row items-center gap-2">
           {selectedDictionary ? (
             <Button
