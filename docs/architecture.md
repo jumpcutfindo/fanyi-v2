@@ -36,9 +36,13 @@ manual verification is in [testing/README.md](./testing/README.md).
   it prevents the immediate exit, awaits `cleanup_before_exit` (currently
   draining the OCR service), then exits. New service shutdown work joins this
   seam.
-- Startup failures (for example a corrupt store) report to stderr and exit
-  without Tauri's setup panic or overwriting user data. There is no file
-  logging plugin; diagnostics go to stderr.
+- `tauri-plugin-log` writes logs to stdout and a rotating file under the
+  platform log directory (`%LOCALAPPDATA%\fanyi\logs` on Windows); dev uses
+  `fanyi-dev.log` there so it never modifies production logs. Rotation and
+  level configuration live in `src/tauri/src/lib.rs`. Service diagnostics use
+  the `log` macros, with `trace` for notable actions.
+- Startup failures (for example a corrupt store) are logged and also echoed to
+  stderr before exit, without Tauri's setup panic or overwriting user data.
 - Closing the window exits the app on all platforms; macOS reopen behavior is
   not implemented (macOS packaging is deferred; see
   [packaging.md](./packaging.md)).

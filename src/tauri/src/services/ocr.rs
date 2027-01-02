@@ -351,10 +351,11 @@ impl OcrService {
     /// Starts engine loading without blocking the Tauri runtime. Requests made
     /// while loading await the same initialization attempt.
     pub fn start_background_init(&self) {
+        log::trace!("starting OCR background initialization");
         let service = self.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(error) = service.ensure_engine().await {
-                eprintln!("OCR service failed to initialize: {error}");
+                log::error!("OCR service failed to initialize: {error}");
             }
         });
     }
@@ -371,11 +372,16 @@ impl OcrService {
         self.inner.prepare_init()?;
 
         let factory = Arc::clone(&self.inner.factory);
+        log::trace!("loading OCR engine");
         let result = match tokio::task::spawn_blocking(move || factory()).await {
             Ok(result) => result,
             Err(error) => Err(format!("OCR initialization task failed: {error}")),
         };
-        self.inner.finish_init(result)
+        let result = self.inner.finish_init(result);
+        if result.is_ok() {
+            log::trace!("OCR engine ready");
+        }
+        result
     }
 
     fn begin_in_flight(&self) -> Result<InFlightGuard, String> {
@@ -391,6 +397,7 @@ impl OcrService {
     }
 
     pub async fn recognize_png(&self, png: Vec<u8>) -> Result<OcrResult, String> {
+        log::trace!("OCR recognition started ({} bytes)", png.len());
         let engine = self.ensure_engine().await?;
         let guard = self.begin_in_flight()?;
         let inner = Arc::clone(&self.inner);
@@ -405,14 +412,18 @@ impl OcrService {
             engine.recognize_png(&png)
         });
 
-        match tokio::time::timeout(timeout, task).await {
+        let result = match tokio::time::timeout(timeout, task).await {
             Ok(Ok(result)) => result,
             Ok(Err(error)) => Err(format!("OCR worker task failed: {error}")),
             Err(_) => Err(format!(
                 "OCR request timed out after {} ms",
                 timeout.as_millis()
             )),
+        };
+        if let Ok(result) = &result {
+            log::trace!("OCR recognition finished ({} items)", result.results.len());
         }
+        result
     }
 
     async fn wait_for_idle(&self) {
@@ -431,6 +442,7 @@ impl OcrService {
     /// Prevents new work, emits the shutdown status, and waits for any
     /// in-flight request (up to the shutdown grace period).
     pub async fn shutdown(&self) {
+        log::trace!("OCR shutdown requested");
         let changed = {
             let mut lifecycle = self.inner.lifecycle();
             if lifecycle.status == OcrStatus::Shutdown {
@@ -449,12 +461,13 @@ impl OcrService {
             .await
             .is_err()
         {
-            eprintln!(
+            log::warn!(
                 "OCR service shutdown timed out after {} ms with requests still running",
                 SHUTDOWN_GRACE.as_millis()
             );
         }
         self.inner.lifecycle().engine = None;
+        log::trace!("OCR service stopped");
     }
 }
 
@@ -476,7 +489,7 @@ pub fn create_service(app: &AppHandle) -> Result<OcrService, String> {
     let app_handle = app.clone();
     let listener: StatusListener = Arc::new(move |status| {
         if let Err(error) = app_handle.emit(OCR_STATUS_EVENT, status) {
-            eprintln!("failed to emit {OCR_STATUS_EVENT}: {error}");
+            log::warn!("failed to emit {OCR_STATUS_EVENT}: {error}");
         }
     });
     Ok(OcrService::new(factory, listener))

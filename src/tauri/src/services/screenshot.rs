@@ -307,6 +307,11 @@ fn list_sources_blocking() -> Result<Vec<ScreenshotSource>, ScreenshotError> {
             .cmp(&right.name.to_lowercase())
             .then_with(|| left.id.cmp(&right.id))
     });
+    log::trace!(
+        "enumerated {} screens and {} windows",
+        sources.len(),
+        window_sources.len()
+    );
     sources.extend(window_sources);
 
     Ok(sources)
@@ -355,7 +360,15 @@ fn capture_options_blocking(options: &ScreenshotOptions) -> Result<Vec<u8>, Scre
         ScreenshotSourceType::Window => capture_window(&options.source_id)?,
     };
 
-    render_capture(captured, options.crop.as_ref())
+    let bytes = render_capture(captured, options.crop.as_ref())?;
+    log::trace!(
+        "captured {:?} source `{}` with crop {:?}: {} bytes",
+        options.source_type,
+        options.source_id,
+        options.crop,
+        bytes.len()
+    );
+    Ok(bytes)
 }
 
 /// Enumerates screens and windows as renderer-facing screenshot sources.

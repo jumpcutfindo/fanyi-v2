@@ -49,6 +49,9 @@ describe('Tauri packaging', () => {
         'licenses/LICENSE-MIT-pinyin_pro.txt',
       'resources/licenses/LICENSE-MIT-frizbee.txt':
         'licenses/LICENSE-MIT-frizbee.txt',
+      'resources/licenses/LICENSE-MIT-log.txt': 'licenses/LICENSE-MIT-log.txt',
+      'resources/licenses/LICENSE-MIT-tauri-plugin-log.txt':
+        'licenses/LICENSE-MIT-tauri-plugin-log.txt',
       'resources/ocr/v6-small/PP-OCRv6_small_det.mnn':
         'ocr/v6-small/PP-OCRv6_small_det.mnn',
       'resources/ocr/v6-small/PP-OCRv6_small_rec.mnn':

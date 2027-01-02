@@ -1,12 +1,18 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{Manager, RunEvent};
+use tauri_plugin_log::{FileOpenStrategy, RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
 mod paths;
 mod services;
 mod theme;
+
+const PROD_LOG_FILE_NAME: &str = "fanyi";
+const DEV_LOG_FILE_NAME: &str = "fanyi-dev";
+const MAX_LOG_FILE_SIZE: u128 = 5 * 1024 * 1024;
+const MAX_ARCHIVED_LOG_FILES: usize = 3;
 
 /// Ensures the asynchronous quit cleanup starts at most once.
 #[derive(Debug, Default)]
@@ -47,6 +53,7 @@ fn validate_external_url(url: &str) -> Result<(), String> {
 #[tauri::command]
 fn open_external_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
     validate_external_url(&url)?;
+    log::trace!("opening external link");
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|error| format!("failed to open external URL: {error}"))
@@ -55,17 +62,20 @@ fn open_external_link(app: tauri::AppHandle, url: String) -> Result<(), String> 
 /// Shutdown seam for services that must finish before the process exits.
 /// Prevents new OCR work and waits for an in-flight request to finish.
 async fn cleanup_before_exit(app: &tauri::AppHandle) {
+    log::trace!("exit cleanup started");
     let service = app
         .try_state::<services::ocr::OcrService>()
         .map(|state| state.inner().clone());
     if let Some(service) = service {
         service.shutdown().await;
     }
+    log::trace!("exit cleanup finished");
 }
 
 /// Reports startup failures (for example a corrupt store file) and exits
 /// without Tauri's setup panic and without overwriting user data.
 fn exit_on_startup_error(error: impl std::fmt::Display) -> ! {
+    log::error!("failed to start Fanyi: {error}");
     eprintln!("failed to start Fanyi: {error}");
     std::process::exit(1);
 }
@@ -73,6 +83,26 @@ fn exit_on_startup_error(error: impl std::fmt::Display) -> ! {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let exit_guard = ExitGuard::default();
+    let log_file_name = if tauri::is_dev() {
+        DEV_LOG_FILE_NAME
+    } else {
+        PROD_LOG_FILE_NAME
+    };
+    let log_plugin = tauri_plugin_log::Builder::new()
+        .clear_targets()
+        .targets([
+            Target::new(TargetKind::Stdout),
+            Target::new(TargetKind::LogDir {
+                file_name: Some(log_file_name.to_string()),
+            }),
+        ])
+        .level(log::LevelFilter::Info)
+        .level_for("fanyi_lib", log::LevelFilter::Trace)
+        .max_file_size(MAX_LOG_FILE_SIZE)
+        .rotation_strategy(RotationStrategy::KeepSome(MAX_ARCHIVED_LOG_FILES))
+        .file_open_strategy(FileOpenStrategy::Rotate)
+        .timezone_strategy(TimezoneStrategy::UseLocal)
+        .build();
 
     let app = tauri::Builder::default()
         // Must be registered before every other plugin so a second instance is
@@ -86,6 +116,7 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(log_plugin)
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(
@@ -122,6 +153,8 @@ pub fn run() {
             services::screenshot_handoff::take_triggered_screenshot
         ])
         .setup(|app| {
+            log::info!("Fanyi {} starting", env!("CARGO_PKG_VERSION"));
+
             let stores = match services::init_stores(app.handle()) {
                 Ok(stores) => stores,
                 Err(error) => exit_on_startup_error(error),
@@ -168,6 +201,7 @@ pub fn run() {
                 services::presets::register_preset_keybinds(&keybind_handle).await;
             });
 
+            log::trace!("startup initialization complete");
             Ok(())
         })
         .build(tauri::generate_context!());

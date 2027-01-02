@@ -75,6 +75,14 @@ Real desktop smoke (Windows, isolated dev data):
 - Verify only the isolated dev app data directory is used; never touch
   production `%APPDATA%/fanyi`.
 
+## Manual logging verification
+
+- Run the packaged app (ideally an isolated smoke variant) and confirm
+  startup/trace entries reach `%LOCALAPPDATA%\fanyi\logs\fanyi.log`; dev writes
+  `fanyi-dev.log` in the same directory. Relaunch to confirm the previous
+  session rotates to a dated archive, and verify warnings/errors appear
+  without OCR text, definitions, or screenshot bytes in the log.
+
 ## Manual package verification
 
 Packaging and packaged-app smoke verification are in

@@ -66,6 +66,11 @@ impl TriggeredScreenshots {
             };
             pending.remove(&oldest);
         }
+        log::trace!(
+            "stored triggered screenshot ({} bytes, {} pending)",
+            png.len(),
+            pending.len() + 1
+        );
         pending.insert(
             token.clone(),
             PendingScreenshot {
@@ -88,6 +93,10 @@ impl TriggeredScreenshots {
         if now.saturating_duration_since(screenshot.created_at) > TOKEN_TTL {
             return Err(MISSING_TOKEN.to_string());
         }
+        log::trace!(
+            "consumed triggered screenshot ({} bytes)",
+            screenshot.png.len()
+        );
         Ok(screenshot.png)
     }
 }
@@ -97,6 +106,11 @@ pub async fn trigger_preset(
     app: &AppHandle,
     preset: &CustomScreenshotPreset,
 ) -> Result<(), String> {
+    log::trace!(
+        "capturing preset `{}` ({}) for hotkey trigger",
+        preset.name,
+        preset.id
+    );
     let png = capture_options(&preset.options)
         .await
         .map_err(|error| error.to_string())?;

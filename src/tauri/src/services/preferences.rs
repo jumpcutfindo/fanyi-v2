@@ -126,7 +126,9 @@ pub fn write_preference(
 
 #[tauri::command]
 pub fn get_preferences(stores: State<'_, Stores>) -> Result<UserPreferences, String> {
-    read_preferences(&stores.preferences)
+    let preferences = read_preferences(&stores.preferences)?;
+    log::trace!("loaded preferences");
+    Ok(preferences)
 }
 
 #[tauri::command]
@@ -137,6 +139,7 @@ pub fn set_preference(
     value: bool,
 ) -> Result<(), String> {
     let key = PreferenceKey::parse(&key)?;
+    log::trace!("setting preference {key:?} to {value}");
     let preferences = write_preference(&stores.preferences, key, value)?;
     apply_theme(&app, preferences.is_dark_mode)
 }

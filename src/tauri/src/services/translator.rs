@@ -42,6 +42,11 @@ impl TranslatorService {
             .dictionary
             .entries_for_words(&ocr_result.segmented_text)
             .await?;
+        log::trace!(
+            "translated OCR result: {} segments, {} dictionary entries",
+            ocr_result.segmented_text.len(),
+            translations.len()
+        );
         Ok(OcrResponse {
             ocr_result,
             translations,
@@ -62,11 +67,12 @@ pub async fn perform_ocr_with_screenshot(
         return Err("perform_ocr_with_screenshot received an empty screenshot".to_string());
     }
 
+    log::trace!("perform_ocr_with_screenshot received {} bytes", png.len());
     translator
         .recognize_and_translate(png)
         .await
         .map_err(|error| {
-            eprintln!("OCR request failed: {error}");
+            log::error!("OCR request failed: {error}");
             error
         })
 }
