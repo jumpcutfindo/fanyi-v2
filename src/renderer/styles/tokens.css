@@ -43,14 +43,14 @@
   --background: var(--neutral-50);
   --foreground: var(--neutral-950);
 
-  --card: var(--neutral-0);
+  --card: var(--neutral-50);
   --card-foreground: var(--neutral-950);
   --popover: var(--neutral-0);
   --popover-foreground: var(--neutral-950);
 
   --primary: var(--brand-600);
   --primary-foreground: var(--neutral-0);
-  --secondary: var(--neutral-100);
+  --secondary: var(--neutral-200);
   --secondary-foreground: var(--neutral-900);
   --muted: var(--neutral-100);
   --muted-foreground: var(--neutral-600);
@@ -73,7 +73,7 @@
   --highlight-ring: color-mix(in oklab, var(--brand-500) 45%, transparent);
   --overlay: oklch(0.145 0.02 268 / 55%);
 
-  --sidebar: var(--neutral-100);
+  --sidebar: var(--neutral-50);
   --sidebar-foreground: var(--neutral-950);
   --sidebar-primary: var(--brand-600);
   --sidebar-primary-foreground: var(--neutral-0);

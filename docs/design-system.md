@@ -22,6 +22,10 @@ exposed by `@theme inline` in
   and their paired foreground tokens. Use them to express chrome, panels,
   workspace canvas, and floating surfaces instead of falling back to fixed
   colours.
+- In light mode, chrome, cards, controls, and the dictionaries header share
+  `background`/`card`; working areas use the darker `muted` surface, and
+  `popover` is reserved for elevated floating layers. New working areas should
+  follow that split instead of adding another background tone.
 
 ### Semantic colour roles
 
@@ -50,7 +54,8 @@ exposed by `@theme inline` in
   `muted-foreground`; avoid dimming whole controls with opacity unless they are
   disabled.
 - Tooltips use the inverted foreground/background pair; status dots use status
-  tokens; OCR health must stay separate from brand emphasis.
+  tokens; OCR health must stay separate from brand emphasis. Slider tracks use
+  `input` so they remain visible on base and working surfaces alike.
 - The document theme is the `.dark` class on the root element. Toasts receive
   the same resolved theme rather than reading the operating system separately.
 - A platform or third-party exception may use a raw value only when no

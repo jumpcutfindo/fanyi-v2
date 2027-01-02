@@ -248,7 +248,7 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
         ) : null}
       </div>
       {showMetadataAndButtons ? (
-        <div className="bg-popover text-popover-foreground absolute bottom-0 mb-16 flex flex-col gap-4 rounded-xl border p-4 shadow-lg">
+        <div className="bg-card text-card-foreground absolute bottom-0 mb-16 flex flex-col gap-4 rounded-xl border p-4 shadow-lg">
           <div className="flex flex-col items-center gap-2 text-center">
             <div className="flex flex-col">
               <h1 className="text-2xl font-semibold">{preset.name}</h1>
