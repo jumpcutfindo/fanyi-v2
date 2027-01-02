@@ -1,5 +1,5 @@
 import { MessageSquareMore, MessageSquareWarning } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 
@@ -7,10 +7,11 @@ import { DictionaryEntry } from '@shared/types/dictionary';
 import { OcrResult } from '@shared/types/ocr';
 import { DictionaryEntryCard } from '@renderer/components/DictionaryEntryCard';
 import { Button } from '@renderer/components/ui/Button';
-import { ExternalTranslation } from '@renderer/features/translation/components/ExternalTranslation';
+import { WordDetailsPanel } from '@renderer/features/translation/components/WordDetailsPanel';
 import { cn } from '@renderer/lib/utils';
 
 const HIGHLIGHT_DURATION_MS = 1500;
+const DETAILS_PANEL_ANIMATION_MS = 200;
 
 interface TranslationListProps {
   ocrResult: OcrResult;
@@ -22,6 +23,7 @@ export function TranslationList({ translations }: TranslationListProps) {
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const uniqueEntries = useMemo(
     () => [...new Set(translations)],
@@ -33,15 +35,53 @@ export function TranslationList({ translations }: TranslationListProps) {
   const [selectedEntry, setSelectedEntry] = useState<DictionaryEntry | null>(
     null
   );
+  const [isDetailsClosing, setIsDetailsClosing] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+
+  const openDetails = useCallback((entry: DictionaryEntry) => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+    setIsDetailsClosing(false);
+    setSelectedEntry(entry);
+  }, []);
+
+  const closeDetails = useCallback(() => {
+    if (closeTimeoutRef.current) {
+      return;
+    }
+    setIsDetailsClosing(true);
+    closeTimeoutRef.current = setTimeout(() => {
+      closeTimeoutRef.current = null;
+      setSelectedEntry(null);
+      setIsDetailsClosing(false);
+    }, DETAILS_PANEL_ANIMATION_MS);
+  }, []);
 
   useEffect(() => {
     return () => {
       if (highlightTimeoutRef.current) {
         clearTimeout(highlightTimeoutRef.current);
       }
+      if (closeTimeoutRef.current) {
+        clearTimeout(closeTimeoutRef.current);
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedEntry) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeDetails();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedEntry, closeDetails]);
 
   const scrollToEntry = (index: number) => {
     virtuosoRef.current?.scrollToIndex({
@@ -67,6 +107,8 @@ export function TranslationList({ translations }: TranslationListProps) {
       className="flex h-0 w-full grow flex-row"
     >
       <Panel
+        id="translation-words"
+        order={1}
         className="@container flex h-full w-60 flex-col gap-2 overflow-y-auto p-2"
         minSize={16}
         defaultSize={16}
@@ -95,6 +137,7 @@ export function TranslationList({ translations }: TranslationListProps) {
                     )}
                     onClick={() => {
                       setActiveWord(t.simplified);
+                      openDetails(t);
                       scrollToEntry(index);
                     }}
                     onMouseOver={() => setHoveredWord(t)}
@@ -119,9 +162,11 @@ export function TranslationList({ translations }: TranslationListProps) {
       </Panel>
       <PanelResizeHandle className="flex h-full items-center border-e hover:border-e-black/20" />
       <Panel
+        id="translation-entries"
+        order={2}
         className="flex h-full grow flex-col items-center justify-center gap-2 overflow-auto"
         minSize={25}
-        defaultSize={40}
+        defaultSize={selectedEntry ? 40 : 84}
       >
         {uniqueEntries.length > 0 ? (
           <Virtuoso
@@ -137,7 +182,7 @@ export function TranslationList({ translations }: TranslationListProps) {
                   entry={entry}
                   isSelected={selectedEntry === entry}
                   isHighlighted={index === highlightedIndex}
-                  handleSelect={setSelectedEntry}
+                  handleSelect={openDetails}
                 />
               );
             }}
@@ -151,10 +196,29 @@ export function TranslationList({ translations }: TranslationListProps) {
           </>
         )}
       </Panel>
-      <PanelResizeHandle className="flex h-full items-center border-e hover:border-e-black/20" />
-      <Panel minSize={25} defaultSize={44} collapsible>
-        <ExternalTranslation entry={selectedEntry} />
-      </Panel>
+      {selectedEntry ? (
+        <>
+          <PanelResizeHandle className="flex h-full items-center border-e hover:border-e-black/20" />
+          <Panel
+            id="translation-details"
+            order={3}
+            className="h-full min-w-0 overflow-hidden"
+            minSize={25}
+            defaultSize={44}
+          >
+            <div
+              className={cn(
+                'h-full w-full',
+                isDetailsClosing
+                  ? 'animate-out slide-out-to-right fill-mode-forwards duration-200'
+                  : 'animate-in slide-in-from-right duration-200'
+              )}
+            >
+              <WordDetailsPanel entry={selectedEntry} onClose={closeDetails} />
+            </div>
+          </Panel>
+        </>
+      ) : null}
     </PanelGroup>
   );
 }
