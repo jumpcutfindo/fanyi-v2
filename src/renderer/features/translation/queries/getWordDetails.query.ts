@@ -3,27 +3,18 @@ import { useQuery } from '@tanstack/react-query';
 import { DictionaryEntry } from '@shared/types/dictionary';
 import { WordDetails, WordDetailsQuery } from '@shared/types/word-details';
 
-const wordDetailsQueryKey = (query: WordDetailsQuery | null) =>
-  [
-    'word-details',
-    query?.simplified ?? null,
-    query?.traditional ?? null,
-  ] as const;
+const wordDetailsQueryKey = (query: WordDetailsQuery) =>
+  ['word-details', query.simplified, query.traditional] as const;
 
-export function useGetWordDetailsQuery(entry: DictionaryEntry | null) {
-  const query: WordDetailsQuery | null = entry
-    ? { simplified: entry.simplified, traditional: entry.traditional }
-    : null;
+export function useGetWordDetailsQuery(entry: DictionaryEntry) {
+  const query: WordDetailsQuery = {
+    simplified: entry.simplified,
+    traditional: entry.traditional,
+  };
 
   return useQuery<WordDetails | null>({
     queryKey: wordDetailsQueryKey(query),
-    queryFn: () => {
-      if (!query) {
-        return Promise.resolve(null);
-      }
-      return window.api.getWordDetails(query);
-    },
-    enabled: query !== null,
+    queryFn: () => window.api.getWordDetails(query),
     retry: false,
   });
 }

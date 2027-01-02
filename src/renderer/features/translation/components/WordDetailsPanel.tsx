@@ -1,4 +1,5 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { useOpenExternalLinkMutation } from '@shared/queries/openExternalLink.mutation';
 import { DictionaryEntry } from '@shared/types/dictionary';
@@ -8,63 +9,88 @@ import { Separator } from '@renderer/components/ui/Separator';
 import { useGetWordDetailsQuery } from '@renderer/features/translation/queries/getWordDetails.query';
 
 interface WordDetailsPanelProps {
-  entry: DictionaryEntry | null;
+  entry: DictionaryEntry;
+  onClose: () => void;
 }
 
-export function WordDetailsPanel({ entry }: WordDetailsPanelProps) {
+export function WordDetailsPanel({ entry, onClose }: WordDetailsPanelProps) {
   const { data, isPending, isError, isFetching, refetch } =
     useGetWordDetailsQuery(entry);
   const { mutate: openExternalLink } = useOpenExternalLinkMutation();
 
-  if (!entry) {
-    return (
-      <div className="text-muted-foreground flex h-full w-full items-center justify-center p-6 text-center text-sm">
-        Select a word to view its details.
-      </div>
-    );
-  }
+  const content = (() => {
+    if (isPending || (isError && isFetching)) {
+      return (
+        <div
+          role="status"
+          className="text-muted-foreground flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-sm"
+        >
+          <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+          <span>Loading word details...</span>
+        </div>
+      );
+    }
 
-  if (isPending || (isError && isFetching)) {
-    return (
-      <div
-        role="status"
-        className="text-muted-foreground flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-sm"
-      >
-        <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-        <span>Loading word details...</span>
-      </div>
-    );
-  }
+    if (isError) {
+      return (
+        <div
+          role="alert"
+          className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center"
+        >
+          <span className="text-destructive text-sm">
+            Word details are unavailable.
+          </span>
+          <Button variant="secondary" type="button" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </div>
+      );
+    }
 
-  if (isError) {
+    if (!data) {
+      return (
+        <div className="text-muted-foreground flex h-full w-full items-center justify-center p-6 text-center text-sm">
+          No details found for this word.
+        </div>
+      );
+    }
+
     return (
-      <div
-        role="alert"
-        className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center"
-      >
-        <span className="text-destructive text-sm">
-          Word details are unavailable.
-        </span>
-        <Button variant="secondary" type="button" onClick={() => refetch()}>
-          Retry
+      <WordDetailsContent
+        details={data}
+        onOpenSource={() => openExternalLink(data.source.sourceLink)}
+      />
+    );
+  })();
+
+  return <WordDetailsFrame onClose={onClose}>{content}</WordDetailsFrame>;
+}
+
+interface WordDetailsFrameProps {
+  children: ReactNode;
+  onClose: () => void;
+}
+
+function WordDetailsFrame({ children, onClose }: WordDetailsFrameProps) {
+  return (
+    <aside
+      aria-label="Word details"
+      className="flex h-full w-full flex-col overflow-hidden"
+    >
+      <div className="flex shrink-0 justify-end p-2 pb-0">
+        <Button
+          variant="ghost"
+          size="icon"
+          type="button"
+          className="size-8"
+          aria-label="Close word details"
+          onClick={onClose}
+        >
+          <X aria-hidden="true" />
         </Button>
       </div>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div className="text-muted-foreground flex h-full w-full items-center justify-center p-6 text-center text-sm">
-        No details found for this word.
-      </div>
-    );
-  }
-
-  return (
-    <WordDetailsContent
-      details={data}
-      onOpenSource={() => openExternalLink(data.source.sourceLink)}
-    />
+      <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+    </aside>
   );
 }
 
@@ -78,7 +104,7 @@ function WordDetailsContent({
   onOpenSource,
 }: WordDetailsContentProps) {
   return (
-    <div className="flex h-full w-full flex-col gap-4 overflow-y-auto p-4">
+    <div className="flex h-full w-full flex-col gap-4 overflow-y-auto px-4 pb-4">
       <header className="flex flex-col gap-1">
         <h2 className="text-2xl font-semibold">{details.simplified}</h2>
         {details.traditional && details.traditional !== details.simplified ? (

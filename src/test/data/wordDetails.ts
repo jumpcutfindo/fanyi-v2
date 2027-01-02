@@ -1,3 +1,4 @@
+import type { DictionaryEntry } from '@shared/types/dictionary';
 import type {
   WordDetails,
   WordDetailsSource,
@@ -89,4 +90,20 @@ export function buildWordDetails(
     source: buildWordDetailsSource(),
     ...overrides,
   };
+}
+
+export function buildWordDetailsForEntry(
+  entry: DictionaryEntry,
+  definition: string
+): WordDetails {
+  return buildWordDetails({
+    simplified: entry.simplified,
+    traditional: entry.traditional,
+    readings: [
+      buildWordReading({
+        pinyin: entry.pinyin,
+        senses: [buildWordSense({ definition, examples: [] })],
+      }),
+    ],
+  });
 }

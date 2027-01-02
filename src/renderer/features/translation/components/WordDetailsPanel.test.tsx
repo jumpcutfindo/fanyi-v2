@@ -22,13 +22,14 @@ beforeEach(() => {
 });
 
 describe('WordDetailsPanel', () => {
-  it('When no word is selected, then the panel shows the selection message', () => {
-    renderWordDetailsPanel(null);
+  it('When the close control is clicked, then onClose is called', () => {
+    const onClose = vi.fn();
+    getWordDetails.mockReturnValue(new Promise(() => {}));
+    renderWordDetailsPanel(buildDictionaryEntry(), onClose);
 
-    expect(
-      screen.getByText('Select a word to view its details.')
-    ).toBeInTheDocument();
-    expect(getWordDetails).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close word details' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('When details are loading, then the panel shows a loading status', () => {
