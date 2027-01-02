@@ -18,9 +18,10 @@ Keep the dictionary engine in `src/tauri/src/services/dictionary/`
 (`mod.rs`, `local.rs`, `pinyin.rs`, `search.rs`, `tokenizer.rs`).
 
 - Parse `cedict_ts.u8` lines (`traditional simplified [pinyin] /definitions/`),
-  skipping malformed lines, comments, and `variant of` entries in the lookup
-  word map while keeping raw rows searchable. Split definitions on `/`, link
-  CJK runs with UTF-16 offsets, and convert numeric pinyin in entries and
+  skipping malformed lines, comments, and variant-only entries (entries whose
+  definitions consist solely of variant references or variant notes) in the
+  lookup word map while keeping raw rows searchable. Split definitions on `/`,
+  link CJK runs with UTF-16 offsets, and convert numeric pinyin in entries and
   bracketed definition tokens with `pinyin_pro` 3.29.4 (`NumToSymbol`).
 - Search with `frizbee` 0.13.0 Smith-Waterman fuzzy matching over a normalized
   haystack per entry (traditional, simplified, pinyin, definitions), using
@@ -46,7 +47,7 @@ Keep the dictionary engine in `src/tauri/src/services/dictionary/`
   `time`.
 - Process local entries through the same pipeline as CEDICT: lowercase and
   convert numeric pinyin, convert bracketed definition pinyin, split
-  definitions, compute links, skip `variant of` rows from the lookup word map,
+  definitions, compute links, skip variant-only rows from the lookup word map,
   merge duplicate simplified entries, and tag definitions with the local
   dictionary name and `custom` type.
 - Expose `get_dictionaries`, `search_dictionaries`,
