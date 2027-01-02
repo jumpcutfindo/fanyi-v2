@@ -1016,6 +1016,50 @@ fn build_dictionary(raw_entries: Vec<RawDictionaryEntry>) -> DictionaryCore {
     )
 }
 
+/// Definition prefixes that only describe a variant without adding a meaning.
+const VARIANT_NOTE_PREFIXES: [&str; 4] = [
+    "alternative form",
+    "also pr.",
+    "also pronounced",
+    "taiwan pr.",
+];
+
+/// Returns true when every non-empty definition is a variant reference or note.
+fn is_variant_only_entry(definitions: &str) -> bool {
+    let mut has_variant_reference = false;
+    let mut has_segment = false;
+    for definition in definitions
+        .split('/')
+        .map(str::trim)
+        .filter(|definition| !definition.is_empty())
+    {
+        has_segment = true;
+        if contains_variant_reference(definition) {
+            has_variant_reference = true;
+        } else if !is_variant_note(definition) {
+            return false;
+        }
+    }
+    has_segment && has_variant_reference
+}
+
+fn contains_variant_reference(definition: &str) -> bool {
+    let normalized = definition.to_lowercase();
+    normalized.match_indices("variant of").any(|(start, _)| {
+        let before = normalized[..start].chars().next_back();
+        let after = normalized[start + "variant of".len()..].chars().next();
+        !matches!(before, Some(character) if character.is_alphabetic())
+            && !matches!(after, Some(character) if character.is_alphabetic())
+    })
+}
+
+fn is_variant_note(definition: &str) -> bool {
+    let normalized = definition.to_lowercase();
+    VARIANT_NOTE_PREFIXES
+        .iter()
+        .any(|prefix| normalized.starts_with(prefix))
+}
+
 fn build_core(
     raw_entries: &[RawDictionaryEntry],
     id: &str,
@@ -1037,7 +1081,7 @@ fn build_core(
             }
         }
 
-        let is_variant = raw.definitions.contains("variant of");
+        let is_variant = is_variant_only_entry(&raw.definitions);
         let (converted_pinyin, converted_definitions) = if is_variant {
             (raw.pinyin.to_lowercase(), raw.definitions.clone())
         } else {
@@ -1492,6 +1536,40 @@ mod tests {
     }
 
     #[test]
+    fn when_entry_has_meanings_and_variant_reference_then_word_map_keeps_it() {
+        let raw = parse_cedict(
+            "逗 逗 [dou4] /to tease/brief pause at the end of a phrase (variant of 讀|读[dou4])/\n",
+        );
+        let dictionary = build_dictionary(raw);
+
+        let entry = dictionary
+            .get_entry("逗")
+            .expect("entry with a variant sense should stay indexed");
+
+        assert_eq!(entry.simplified, "逗");
+        assert_eq!(entry.definitions.len(), 2);
+    }
+
+    #[test]
+    fn when_every_definition_is_variant_reference_or_note_then_word_map_skips_entry() {
+        let raw = parse_cedict(
+            "㐅 㐅 [wu3] /old variant of 五[wu3]//\n㕻 㕻 [pou3] /variant of 咅[pou3]/also pr. [tou4]/\n",
+        );
+        let dictionary = build_dictionary(raw);
+
+        assert!(!dictionary.word_map.contains_key("㐅"));
+        assert!(!dictionary.word_map.contains_key("㕻"));
+    }
+
+    #[test]
+    fn when_definition_contains_variant_phrase_inside_another_word_then_entry_is_not_variant() {
+        let raw = parse_cedict("測試 测试 [ce4 shi4] /invariant of the baseline/\n");
+        let dictionary = build_dictionary(raw);
+
+        assert!(dictionary.word_map.contains_key("测试"));
+    }
+
+    #[test]
     fn when_duplicate_simplified_entries_exist_then_first_entry_fields_and_merged_definitions_are_used(
     ) {
         let dictionary = sample_dictionary();
@@ -1703,6 +1781,44 @@ mod tests {
                 "你好", "世界", "今天", "天气", "很", "好", "欢迎", "使用", "翻译", "工具"
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn when_segmenting_reported_sentence_then_mixed_variant_character_falls_back() {
+        let temp = TestDirectory::new();
+        let service = DictionaryService::new(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../public/cedict_ts.u8"),
+            temp.path().join("dictionaries"),
+        );
+        let tokens = service
+            .segment_text("这个时候就别逗斯露莎了啦")
+            .await
+            .expect("segmentation should succeed");
+        let entries = service
+            .entries_for_words(&tokens)
+            .await
+            .expect("lookup should succeed");
+        let simplified: Vec<&str> = entries
+            .iter()
+            .map(|entry| entry.simplified.as_str())
+            .collect();
+
+        assert!(simplified.contains(&"逗"));
+        assert!(simplified.contains(&"斯"));
+    }
+
+    #[test]
+    fn when_real_cedict_entries_combine_meanings_and_variant_references_then_they_are_indexed() {
+        let dictionary = real_dictionary();
+        let queries = ["逗", "交", "份", "逼"];
+        let expected: Vec<String> = queries.iter().map(|word| (*word).to_string()).collect();
+        let indexed: Vec<String> = dictionary
+            .get_entries(queries)
+            .into_iter()
+            .map(|entry| entry.simplified)
+            .collect();
+
+        assert_eq!(indexed, expected);
     }
 
     #[test]
@@ -1972,7 +2088,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn when_local_dictionary_entries_are_variant_of_then_lookup_skips_them() {
+    async fn when_local_dictionary_entries_are_variant_only_then_lookup_skips_them() {
         // Arrange
         let temp = TestDirectory::new();
         let service = fixture_service_with_local(&temp);
@@ -1985,6 +2101,40 @@ mod tests {
 
         // Assert
         assert_eq!(entry, None);
+    }
+
+    #[tokio::test]
+    async fn when_local_entry_has_meaning_and_variant_reference_then_lookup_returns_it() {
+        let temp = TestDirectory::new();
+        let service = test_service(temp.path().join("dictionaries"));
+        let dictionary = service
+            .create_dictionary(dictionary_payload("Words"))
+            .await
+            .expect("dictionary should be created");
+        service
+            .create_dictionary_entry(
+                &dictionary.id,
+                CreateDictionaryEntryPayload {
+                    simplified: "逗斯".to_string(),
+                    traditional: "逗斯".to_string(),
+                    pinyin: "dou4 si1".to_string(),
+                    definitions: vec![
+                        "local meaning".to_string(),
+                        "variant of 逗[dou4]".to_string(),
+                    ],
+                },
+            )
+            .await
+            .expect("entry should be created");
+
+        let entry = service
+            .entry_of_word("逗斯")
+            .await
+            .expect("lookup should succeed")
+            .expect("mixed local entry should be indexed");
+
+        assert_eq!(entry.simplified, "逗斯");
+        assert_eq!(entry.definitions[0].definition, "local meaning");
     }
 
     #[tokio::test]
