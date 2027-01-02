@@ -17,9 +17,11 @@ exposed by `@theme inline` in
   highlight roles stay on that ramp in both themes.
 - **Borrowed surfaces and status roles** follow OpenChamber's
   `openchamber-light` theme for the warm paper light surfaces and
-  OpenCode's `opencode-dark` theme for the neutral dark surfaces. Borders,
-  interaction tints, statuses, and elevated surfaces come from those themes
-  too; only the brand-driven roles use Fanyi colours.
+  OpenCode's `opencode-dark` theme for the dark surfaces. The dark surface
+  values carry a very slight brand-hue shift and stronger borders than the
+  source theme so panels stay distinct. Interaction tints, statuses, and
+  elevated surfaces come from those themes too; only the brand-driven roles
+  use Fanyi colours.
 - **Semantic tokens** name intent, not appearance. Every semantic token is
   defined in both `:root` and `.dark`; dark mode does not redefine shared
   primitives. Components use the semantic names, never ramp steps.
