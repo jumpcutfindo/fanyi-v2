@@ -32,7 +32,7 @@ Keep the dictionary engine in `src/tauri/src/services/dictionary/`
   and offset/limit pagination.
 - Load lazily and in the background on a blocking task; stay thread-safe and
   never block Tauri startup. Return clear errors for missing or corrupt CEDICT
-  files. Dev reads `../public/cedict_ts.u8` relative to the crate manifest;
+  files. Dev reads `../../public/cedict_ts.u8` relative to the crate manifest;
   production reads `resource_dir()/cedict_ts.u8`, bundled through
   `tauri.conf.json`.
 - Store local dictionaries as `<app_data_dir>/dictionaries/<id>.json` (dev uses

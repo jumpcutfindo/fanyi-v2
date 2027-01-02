@@ -3,103 +3,62 @@
 ## Tauri Windows installer (NSIS)
 
 Build from the repository root after `pnpm install` and one provisioning run
-of `pnpm setup:rust` (or let `pnpm check:rust` / `pnpm build` provision):
+of `pnpm setup:rust` (or let `pnpm build` provision first; see
+[ADR 0005](./adr/0005-native-ocr.md) for native OCR inputs):
 
 ```sh
 pnpm tauri build
 # or: pnpm build (runs setup:rust first)
 ```
 
-The version comes from `src/tauri/tauri.conf.json`; the current `2.0.1` build
-produces:
+Build output lands under `src/tauri/target/release/`: `fanyi.exe`, the NSIS
+installer at `bundle/nsis/Fanyi_<version>_x64-setup.exe` (version from
+`src/tauri/tauri.conf.json`), and generated NSIS sources for inspection under
+`nsis/x64/`.
 
-- `src/tauri/target/release/bundle/nsis/Fanyi_2.0.1_x64-setup.exe`
-- `src/tauri/target/release/fanyi.exe`
-- NSIS sources for inspection under
-  `src/tauri/target/release/nsis/x64/` (`installer.nsi`).
+`src/tauri/tauri.conf.json` is the source of truth for bundle configuration.
+Operationally:
 
-`tauri.conf.json` configures:
-
-- `bundle.targets: ["nsis"]`; there is no MSI target and no `externalBin`.
-  OCR runs in-process and needs no external OCR binary.
-- `bundle.windows.nsis.installMode: "currentUser"`: installs without admin to
-  `%LOCALAPPDATA%\Fanyi`, writes an `HKCU` uninstall entry, and creates a
-  Start Menu shortcut plus an optional desktop shortcut. Interactive pages are
-  Welcome, maintenance/reinstall when an existing install is detected, install
-  directory picker, install progress, and Finish (run app / desktop shortcut).
-  `/D=<directory>` overrides the install directory; `/S` runs silently for
-  automation.
-- Installer and uninstaller icon are `icons/icon.ico`; the icon set in
-  `src/tauri/icons/` uses the Fanyi artwork.
-- `bundle.windows.webviewInstallMode` is
-  `{ "type": "downloadBootstrapper", "silent": true }`. WebView2 is an
-  OS-provided evergreen runtime and is not bundled. When the runtime is
-  missing, the installer downloads and silently runs Microsoft's bootstrapper
-  from the network. This keeps the installer small; first install without
-  WebView2 needs internet access. `embedBootstrapper` adds about 1.8 MB and
-  still needs internet, while `offlineInstaller` adds about 127 MB for
-  offline installation. `minimumWebview2Version` is not set.
-- User data is stored under `%APPDATA%\fanyi` in production and
-  `%APPDATA%\fanyi-dev` in dev (identifier `fanyi`). Uninstall removes the
-  install directory, shortcuts, and the `HKCU` uninstall entry, and preserves
-  `%APPDATA%\fanyi` and `%LOCALAPPDATA%\fanyi` by default. The uninstall
-  confirmation page includes an unchecked "Delete the application data"
-  checkbox; checking it (or passing `/DELETEAPPDATA`) removes both directories.
-  Reinstall/update detects the existing `HKCU` uninstall entry and keeps app
-  data.
+- Only the Windows NSIS target is configured; there is no MSI target and no
+  `externalBin` (OCR runs in-process).
+- The installer is current-user (`installMode: "currentUser"`): no admin
+  rights, installs to `%LOCALAPPDATA%\Fanyi`, writes an `HKCU` uninstall entry,
+  and creates a Start Menu shortcut plus an optional desktop shortcut.
+  Interactive pages are Welcome, maintenance/reinstall when an existing
+  install is detected, install directory picker, progress, and Finish (run
+  app / desktop shortcut). `/D=<directory>` overrides the install directory;
+  `/S` runs silently for automation.
+- WebView2 is an OS-provided evergreen runtime and is not bundled. The
+  installer uses `downloadBootstrapper` with `silent: true`: when the runtime
+  is missing it downloads and silently runs Microsoft's bootstrapper, keeping
+  the installer small while requiring network access on first install without
+  WebView2. `embedBootstrapper` adds about 1.8 MB and still needs internet;
+  `offlineInstaller` adds about 127 MB for offline installation.
+  `minimumWebview2Version` is not set.
+- Installer and uninstaller icons use the Fanyi artwork in `src/tauri/icons/`.
+- Uninstall removes the install directory, shortcuts, and the `HKCU`
+  uninstall entry, and preserves production app data by default. The
+  uninstall confirmation page has an unchecked "Delete the application data"
+  checkbox; checking it (or passing `/DELETEAPPDATA`) removes the app data
+  directories too. Reinstall/update detects the existing `HKCU` uninstall
+  entry and keeps app data. App data locations are in
+  [architecture.md](./architecture.md#data-and-paths).
 
 ## Resources
 
-Resources are mapped explicitly in `src/tauri/tauri.conf.json`. Production code
-resolves them from Tauri's `resource_dir()`, which on Windows is the directory
-containing the executable.
-
-| Source under repository root | Installed path |
-| --- | --- |
-| `public/cedict_ts.u8` (mapped from `../../public/cedict_ts.u8` in `src/tauri/tauri.conf.json`) | `cedict_ts.u8` |
-| `src/tauri/resources/THIRD-PARTY-NOTICES.md` | `THIRD-PARTY-NOTICES.md` |
-| `src/tauri/resources/licenses/*` | `licenses/*` |
-| `src/tauri/resources/ocr/v6-small/PP-OCRv6_small_det.mnn` | `ocr/v6-small/PP-OCRv6_small_det.mnn` |
-| `src/tauri/resources/ocr/v6-small/PP-OCRv6_small_rec.mnn` | `ocr/v6-small/PP-OCRv6_small_rec.mnn` |
-| `src/tauri/resources/ocr/v6-small/ppocr_keys_v6_small.txt` | `ocr/v6-small/ppocr_keys_v6_small.txt` |
-
-Installed runtime layout:
-
-```text
-%LOCALAPPDATA%\Fanyi\
-  fanyi.exe
-  cedict_ts.u8
-  THIRD-PARTY-NOTICES.md
-  licenses\
-    LICENSE-APACHE-2.0.txt
-    LICENSE-MIT-jieba-rs.txt
-    LICENSE-MIT-pinyin_pro.txt
-    LICENSE-MIT-frizbee.txt
-  ocr\v6-small\
-    PP-OCRv6_small_det.mnn
-    PP-OCRv6_small_rec.mnn
-    ppocr_keys_v6_small.txt
-  uninstall.exe
-```
-
-`resources/ocr/v6-small/README.md`, `SHA256SUMS`, and the source license
-metadata stay tracked in the repository but are not bundled. Model payloads
-are gitignored and provisioned by `scripts/provision-rust.mjs` with pinned
-SHA-256 verification.
-
-Dev and production resolution:
-
-- CEDICT: dev reads `public/cedict_ts.u8`; production reads
-  `resource_dir()/cedict_ts.u8`.
-- OCR: dev reads `src/tauri/resources`; production reads
-  `resource_dir()/ocr/v6-small/` through the model profile.
-- User data: dev uses the isolated `<data_dir>/fanyi-dev`; production uses
-  Tauri's `app_data_dir()` (`%APPDATA%\fanyi` on Windows).
-- Local dictionaries: `<app_data_dir>\dictionaries\<id>.json`.
+Runtime resources are mapped explicitly in `src/tauri/tauri.conf.json` and
+resolved in production from Tauri's `resource_dir()` (on Windows, the
+directory containing the executable). The shipped set is CEDICT, the
+third-party notices and licenses, and the three PP-OCRv6 small model/charset
+files. Model `README.md`, `SHA256SUMS`, and source metadata stay tracked in the
+repository but are not bundled; model payloads are gitignored and provisioned
+by `scripts/provision-rust.mjs` with pinned SHA-256 verification. Dev and
+production resolution details belong to [ADR 0003](./adr/0003-dictionary-in-rust.md)
+and [ADR 0005](./adr/0005-native-ocr.md).
 
 ## Third-party notices and licenses
 
-Tracked files under `src/tauri/resources/` are shipped at the install root:
+Tracked files under `src/tauri/resources/` ship at the install root:
 
 - `THIRD-PARTY-NOTICES.md` covers the native runtime components: `ocr-rs`
   2.4.1, MNN prebuilt, PaddleOCR PP-OCRv6 small models/charset (all
@@ -131,35 +90,36 @@ WebView2 is supplied by the OS, not bundled.
 
 ## Verification
 
-- List the installer payload with `7z l <installer>` and confirm the runtime
-  tree above, with no `README.md`, `SHA256SUMS`, external OCR binary, or
-  `externalBin`.
-- Inspect `target/release/nsis/x64/installer.nsi` for `INSTALLMODE
-  "currentUser"`, `INSTALLWEBVIEW2MODE "downloadBootstrapper"`, and the
-  uninstall `$APPDATA\${BUNDLEID}` / `$LOCALAPPDATA\${BUNDLEID}` behavior
-  behind the delete-app-data choice.
-- For a packaged smoke without touching production `%APPDATA%\fanyi` or an
-  existing Fanyi install, build a temporary variant with `--config` overriding
-  `productName` and `identifier` (for example `Fanyi Smoke 210` and
-  `fanyi-s2-10-smoke`), install silently with `/S`, launch it, verify CEDICT
-  and OCR, then uninstall it. Do not install the real package over production
-  data for this check.
-- A 2027-01-01 smoke of that isolated variant confirmed: installed per-user
-  under `%LOCALAPPDATA%\Fanyi Smoke 210`; the Dictionaries page showed
-  `Default (CEDICT)` with `117392 words`, searching `你好` returned
-  `hello; hi`, and a local dictionary entry `你好世界` (`hello world`,
-  `greeting`) survived CRUD and appeared in OCR segmentation and translations;
-  the safe Chinese fixture recognized 3 lines / 10 default words (`9 words`
-  once `你好世界` was joined as a local word); a preset add/update and
-  preference change persisted under `%APPDATA%\fanyi-s2-10-smoke`; no external
-  OCR process appeared (only the app and WebView2 processes); a second launch
-  exited while focusing the existing window; closing the window quit cleanly;
-  silent uninstall removed the install directory, shortcuts, and registry
-  entry while preserving the smoke app data; production `%APPDATA%\fanyi` and
-  `%LOCALAPPDATA%\Fanyi` hashes were unchanged. Re-seeding the isolated smoke
-  profile with unversioned legacy preferences/presets and a compatible local
-  dictionary migrated them to `schemaVersion: 1`, canonicalized the legacy
-  keybind to `Control+Shift+A`, and loaded the local dictionary definitions.
+The automated gate does not exercise packaging or a packaged real OCR run.
+Verify manually when changing packaging, shipped resources, or the installer:
+
+- List the installer payload with `7z l <installer>` and confirm it contains
+  the runtime resources mapped in `src/tauri/tauri.conf.json`, with no
+  `README.md`, `SHA256SUMS`, external OCR binary, or `externalBin`.
+- Inspect `target/release/nsis/x64/installer.nsi` for current-user install
+  mode, the `downloadBootstrapper` webview mode, and the uninstall
+  `$APPDATA\${BUNDLEID}` / `$LOCALAPPDATA\${BUNDLEID}` behavior behind the
+  delete-app-data choice.
+- For a packaged smoke without touching production app data or an existing
+  Fanyi install, build a temporary variant with `--config` overriding
+  `productName` and `identifier` (for example `Fanyi Smoke` and
+  `fanyi-s2-10-smoke`), install silently with `/S`, and launch it. Confirm the
+  Dictionaries page shows `Default (CEDICT)` with `117392 words`, search `你好`
+  returns `hello; hi`, OCR on the safe Chinese fixture returns words and
+  dictionary translations, local dictionaries write under the smoke data
+  directory, and a local entry such as `你好世界` (`hello world`, `greeting`)
+  survives CRUD and appears in OCR segmentation/translations. Confirm no
+  external OCR process appears, a second launch focuses the existing window,
+  closing the window quits cleanly, preferences/presets persist under the
+  smoke data directory, production `%APPDATA%/fanyi` and
+  `%LOCALAPPDATA%\Fanyi` are unchanged, and silent uninstall removes the
+  install directory, shortcuts, and registry entry while preserving smoke app
+  data. Do not install the real package over an existing production Fanyi
+  install unless intentionally validating the cutover.
+- A 2027-01-01 smoke of the isolated variant confirmed the flow above,
+  including legacy unversioned preferences/presets and local dictionary
+  migration to `schemaVersion: 1` with legacy keybind canonicalization to
+  `Control+Shift+A`.
 
 ## macOS (deferred)
 
