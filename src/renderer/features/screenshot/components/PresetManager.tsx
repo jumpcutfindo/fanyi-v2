@@ -58,6 +58,7 @@ export function PresetManager() {
           <PresetItem
             key={p.id}
             preset={p}
+            isActive={previewTab?.activePreset?.id === p.id}
             handleSelect={() => {
               setPreviewTab(
                 {
@@ -89,8 +90,10 @@ function PresetItem({ preset, handleSelect, isActive }: PresetItemProps) {
       <button
         type="button"
         className={cn(
-          'hover:bg-muted flex w-full flex-col gap-2 rounded-sm border p-2 text-start hover:cursor-pointer',
-          isActive ? 'border-primary' : ''
+          'focus-visible:ring-ring flex w-full flex-col gap-2 rounded-md border p-2.5 text-start transition-colors hover:cursor-pointer focus-visible:ring-2 focus-visible:outline-none',
+          isActive
+            ? 'border-selected-border bg-selected text-selected-foreground hover:bg-selected/80'
+            : 'bg-card hover:bg-accent/60'
         )}
         onClick={handleSelect}
       >

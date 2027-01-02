@@ -243,12 +243,12 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
             src={screenshot}
             loading="lazy"
             decoding="async"
-            className={cn('w-full bg-black/20 object-scale-down')}
+            className={cn('bg-foreground/10 w-full object-scale-down')}
           />
         ) : null}
       </div>
       {showMetadataAndButtons ? (
-        <div className="bg-muted absolute bottom-0 mb-16 flex flex-col gap-4 rounded-xl border p-4 shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute bottom-0 mb-16 flex flex-col gap-4 rounded-xl border p-4 shadow-lg">
           <div className="flex flex-col items-center gap-2 text-center">
             <div className="flex flex-col">
               <h1 className="text-2xl font-semibold">{preset.name}</h1>
@@ -259,7 +259,7 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
               ) : null}
             </div>
 
-            <span>
+            <span className="text-muted-foreground text-sm">
               {preset.options.type === 'screen' ? 'Screen' : 'Window'}
               {' • '}
               {preset.options.crop?.width}x{preset.options.crop?.height}
@@ -267,12 +267,14 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
 
             <PresetKeybindDisplay keybind={preset.keybind} />
           </div>
-          <div className="flex grow flex-row items-center justify-center gap-4 px-32">
+          <div className="flex grow flex-row items-center justify-center gap-3 px-32">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  variant="secondary"
-                  className="group border border-emerald-600 shadow-none hover:bg-emerald-600"
+                  variant="default"
+                  size="icon"
+                  className="size-9"
+                  aria-label="Execute OCR"
                   onClick={() => {
                     if (!canRequestOcr || !screenshot) {
                       return;
@@ -293,7 +295,7 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
                   disabled={!canRequestOcr}
                   type="button"
                 >
-                  <Play className="group-hover:text-primary-foreground group-hover:fill-primary-foreground fill-emerald-600 text-emerald-600" />
+                  <Play className="fill-current" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
@@ -305,8 +307,10 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  variant="secondary"
-                  className="group border border-amber-600 shadow-none hover:bg-amber-600"
+                  variant="outline"
+                  size="icon"
+                  className="size-9"
+                  aria-label="Edit preset"
                   onClick={() =>
                     setSidebarState({
                       state: 'editor',
@@ -316,7 +320,7 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
                   disabled={!canEditPreset}
                   type="button"
                 >
-                  <Pencil className="group-hover:text-primary-foreground text-amber-600" />
+                  <Pencil />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">Edit preset</TooltipContent>

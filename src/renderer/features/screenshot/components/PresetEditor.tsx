@@ -286,7 +286,9 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
               className="text-sm"
               {...register('name', { required: true })}
             />
-            {errors.name && <p className="text-xs text-red-500">Required</p>}
+            {errors.name && (
+              <p className="text-destructive text-xs">Required</p>
+            )}
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="description">Description</Label>
@@ -313,7 +315,7 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
                     </Select>
 
                     {errors.options?.sourceId ? (
-                      <p className="text-xs text-red-500">Required</p>
+                      <p className="text-destructive text-xs">Required</p>
                     ) : null}
                   </>
                 );
@@ -343,7 +345,7 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
                       </SelectContent>
                     </Select>
                     {errors.options?.sourceId ? (
-                      <p className="text-xs text-red-500">Required</p>
+                      <p className="text-destructive text-xs">Required</p>
                     ) : null}
                   </>
                 );
@@ -403,7 +405,9 @@ export function PresetEditor({ mode, initialValues }: PresetEditorProps) {
               }}
             />
             {errors.keybind ? (
-              <p className="text-xs text-red-500">{errors.keybind.message}</p>
+              <p className="text-destructive text-xs">
+                {errors.keybind.message}
+              </p>
             ) : null}
           </div>
         </SidebarContent>

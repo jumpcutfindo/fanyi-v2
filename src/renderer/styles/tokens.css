@@ -1,0 +1,132 @@
+/*
+ * Design token primitives and theme semantics.
+ *
+ * Raw colour values belong only in this file. Components consume semantic
+ * tokens through Tailwind utilities (for example `bg-primary`) and must not
+ * use palette values directly.
+ */
+
+:root {
+  /* Brand ramp anchored on the Fanyi icon (#2d41f0). */
+  --brand-50: oklch(0.97 0.015 268);
+  --brand-100: oklch(0.94 0.035 268);
+  --brand-200: oklch(0.89 0.07 268);
+  --brand-300: oklch(0.81 0.115 268);
+  --brand-400: oklch(0.7 0.18 268);
+  --brand-500: oklch(0.58 0.23 268);
+  --brand-600: oklch(0.496 0.256 268.4);
+  --brand-700: oklch(0.43 0.215 268);
+  --brand-800: oklch(0.36 0.17 268);
+  --brand-900: oklch(0.3 0.12 268);
+  --brand-950: oklch(0.22 0.075 268);
+
+  /* Cool ink neutrals shared by both themes. */
+  --neutral-0: oklch(1 0 0);
+  --neutral-50: oklch(0.978 0.005 268);
+  --neutral-100: oklch(0.955 0.008 268);
+  --neutral-200: oklch(0.915 0.012 268);
+  --neutral-300: oklch(0.855 0.016 268);
+  --neutral-400: oklch(0.69 0.024 268);
+  --neutral-500: oklch(0.56 0.028 268);
+  --neutral-600: oklch(0.45 0.028 268);
+  --neutral-700: oklch(0.37 0.028 268);
+  --neutral-800: oklch(0.28 0.026 268);
+  --neutral-900: oklch(0.205 0.024 268);
+  --neutral-950: oklch(0.145 0.02 268);
+
+  --radius: 0.625rem;
+}
+
+:root {
+  color-scheme: light;
+
+  --background: var(--neutral-50);
+  --foreground: var(--neutral-950);
+
+  --card: var(--neutral-0);
+  --card-foreground: var(--neutral-950);
+  --popover: var(--neutral-0);
+  --popover-foreground: var(--neutral-950);
+
+  --primary: var(--brand-600);
+  --primary-foreground: var(--neutral-0);
+  --secondary: var(--neutral-100);
+  --secondary-foreground: var(--neutral-900);
+  --muted: var(--neutral-100);
+  --muted-foreground: var(--neutral-600);
+  --accent: var(--neutral-200);
+  --accent-foreground: var(--neutral-950);
+
+  --selected: var(--brand-100);
+  --selected-foreground: var(--brand-700);
+  --selected-border: var(--brand-500);
+
+  --destructive: oklch(0.56 0.22 27);
+  --destructive-foreground: var(--neutral-0);
+  --success: oklch(0.48 0.13 152);
+  --warning: oklch(0.52 0.12 70);
+  --info: var(--brand-600);
+
+  --border: var(--neutral-200);
+  --input: var(--neutral-300);
+  --ring: var(--brand-500);
+  --overlay: oklch(0.145 0.02 268 / 55%);
+
+  --sidebar: var(--neutral-100);
+  --sidebar-foreground: var(--neutral-950);
+  --sidebar-primary: var(--brand-600);
+  --sidebar-primary-foreground: var(--neutral-0);
+  --sidebar-accent: var(--neutral-200);
+  --sidebar-accent-foreground: var(--neutral-950);
+  --sidebar-border: var(--neutral-200);
+  --sidebar-ring: var(--brand-500);
+
+  --scrollbar-thumb: var(--neutral-400);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.17 0.016 268);
+  --foreground: oklch(0.965 0.006 268);
+
+  --card: oklch(0.215 0.02 268);
+  --card-foreground: oklch(0.965 0.006 268);
+  --popover: oklch(0.25 0.023 268);
+  --popover-foreground: oklch(0.965 0.006 268);
+
+  --primary: var(--brand-400);
+  --primary-foreground: var(--brand-950);
+  --secondary: oklch(0.265 0.028 268);
+  --secondary-foreground: oklch(0.965 0.006 268);
+  --muted: oklch(0.195 0.017 268);
+  --muted-foreground: oklch(0.72 0.02 268);
+  --accent: oklch(0.285 0.028 268);
+  --accent-foreground: oklch(0.965 0.006 268);
+
+  --selected: var(--brand-900);
+  --selected-foreground: var(--brand-100);
+  --selected-border: var(--brand-400);
+
+  --destructive: oklch(0.7 0.19 24);
+  --destructive-foreground: oklch(0.18 0.03 25);
+  --success: oklch(0.78 0.15 152);
+  --warning: oklch(0.82 0.14 82);
+  --info: var(--brand-300);
+
+  --border: oklch(0.305 0.025 268);
+  --input: oklch(0.345 0.025 268);
+  --ring: var(--brand-400);
+  --overlay: oklch(0.08 0.012 268 / 70%);
+
+  --sidebar: oklch(0.155 0.016 268);
+  --sidebar-foreground: oklch(0.965 0.006 268);
+  --sidebar-primary: var(--brand-400);
+  --sidebar-primary-foreground: var(--brand-950);
+  --sidebar-accent: oklch(0.255 0.028 268);
+  --sidebar-accent-foreground: oklch(0.965 0.006 268);
+  --sidebar-border: oklch(0.28 0.025 268);
+  --sidebar-ring: var(--brand-400);
+
+  --scrollbar-thumb: var(--neutral-600);
+}

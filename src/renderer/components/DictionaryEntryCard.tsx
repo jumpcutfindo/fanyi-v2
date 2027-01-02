@@ -71,8 +71,10 @@ export function DictionaryEntryCard({
         type="button"
         ref={ref}
         className={cn(
-          'bg-card hover:bg-muted flex h-fit w-full cursor-pointer flex-row items-center gap-4 rounded-md border px-4 py-2 text-start transition-all',
-          isSelected ? 'border-primary' : ''
+          'focus-visible:ring-ring flex h-fit w-full cursor-pointer flex-row items-center gap-4 rounded-md border px-4 py-2 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none',
+          isSelected
+            ? 'border-selected-border bg-selected/60 hover:bg-selected/80'
+            : 'bg-card hover:bg-accent/60'
         )}
         onClick={() => handleSelect?.(entry)}
       >
@@ -112,7 +114,7 @@ function DictionaryHoverCard({ word }: DictionaryHoverCard) {
 
   return (
     <HoverCard openDelay={100} closeDelay={100}>
-      <HoverCardTrigger className="text-accent dark:text-primary underline underline-offset-4">
+      <HoverCardTrigger className="text-primary decoration-primary/50 hover:decoration-primary font-medium underline underline-offset-4">
         {word}
       </HoverCardTrigger>
       <HoverCardContent className="flex w-80 flex-col items-center justify-center">

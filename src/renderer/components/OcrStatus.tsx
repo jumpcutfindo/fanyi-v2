@@ -8,13 +8,13 @@ export function OcrStatus() {
     switch (ocrStatus) {
       case 'startup':
       case 'shutdown':
-        return 'bg-yellow-500';
+        return 'bg-warning';
       case 'available':
-        return 'bg-green-500';
+        return 'bg-success';
       case 'unavailable':
-        return 'bg-red-500';
+        return 'bg-destructive';
       default:
-        return 'bg-gray-500';
+        return 'bg-muted-foreground';
     }
   };
 

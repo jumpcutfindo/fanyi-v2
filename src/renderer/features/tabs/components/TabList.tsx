@@ -44,7 +44,7 @@ export function TabList() {
     : 'lg:min-w-48 sm:min-w-32';
 
   return (
-    <div className={tabListClass}>
+    <div className={cn(tabListClass, 'bg-muted/60 border-b')}>
       {allTabs.map((tab, index) => (
         <TabItem
           key={tab.id}
@@ -124,12 +124,12 @@ export function TabItem({
               <button
                 type="button"
                 className={cn(
-                  'bg-card hover:bg-accent/5 flex h-8 w-full items-center truncate p-2 text-sm',
+                  'focus-visible:ring-ring flex h-8 w-full items-center truncate border-b-2 px-2.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset',
                   disabled ? 'cursor-not-allowed' : 'cursor-pointer',
-                  disabled && !isPreview ? 'opacity-20' : '',
+                  disabled && !isPreview ? 'opacity-40' : '',
                   isActive
-                    ? 'border-b-accent bg-accent/10 border-b'
-                    : 'opacity-40'
+                    ? 'border-b-primary bg-card text-foreground'
+                    : 'text-muted-foreground hover:bg-card/70 hover:text-foreground border-b-transparent'
                 )}
                 onClick={handleSelect}
                 disabled={disabled}
@@ -148,13 +148,15 @@ export function TabItem({
 
               {!disabled ? (
                 <button
+                  type="button"
+                  aria-label={`Close ${tab.title}`}
                   className={cn(
-                    'hover:bg-muted absolute top-[50%] right-2 translate-y-[-50%] cursor-pointer rounded-full opacity-0 group-hover:opacity-100 focus:opacity-100',
+                    'text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer rounded-md p-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none',
                     isFocused ? 'opacity-100' : ''
                   )}
                   onClick={handleClose}
                 >
-                  <X className="size-4" />
+                  <X className="size-3.5" />
                 </button>
               ) : null}
             </div>

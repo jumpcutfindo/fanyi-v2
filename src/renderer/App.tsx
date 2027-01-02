@@ -3,6 +3,8 @@ import { lazy, Suspense } from 'react';
 
 import { Navbar } from '@renderer/components/Navbar';
 import { Titlebar } from '@renderer/components/Titlebar';
+import { Toaster } from '@renderer/components/ui/Sonner';
+import { useDarkMode } from '@renderer/hooks/useDarkMode.hook';
 import { ScreenshotPage } from '@renderer/pages/ScreenshotPage';
 import { useNavbarStore } from '@renderer/stores/useNavbarStore';
 
@@ -14,6 +16,7 @@ const DictionaryPage = lazy(() =>
 
 function App() {
   const { navbarState } = useNavbarStore();
+  const { isDarkMode } = useDarkMode();
 
   const renderApp = () => {
     switch (navbarState) {
@@ -35,13 +38,16 @@ function App() {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <Titlebar />
-      <div className="flex h-0 grow flex-row">
-        <Navbar />
-        {renderApp()}
+    <>
+      <div className="bg-background text-foreground flex h-full flex-col">
+        <Titlebar />
+        <div className="flex h-0 grow flex-row">
+          <Navbar />
+          {renderApp()}
+        </div>
       </div>
-    </div>
+      <Toaster theme={isDarkMode ? 'dark' : 'light'} />
+    </>
   );
 }
 

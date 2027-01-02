@@ -14,7 +14,7 @@ export function PresetKeybindDisplay({ keybind }: PresetKeybindDisplayProps) {
       {keys.map((k) => (
         <span
           key={`${k}`}
-          className="border-muted-foreground text-muted-foreground rounded-sm border px-1 text-xs"
+          className="border-border bg-card text-muted-foreground rounded-md border px-1.5 py-0.5 text-xs shadow-xs"
         >
           {k}
         </span>

@@ -33,9 +33,10 @@ function SettingsDialog() {
         <TooltipTrigger asChild>
           <DialogTrigger asChild>
             <Button
-              className="size-8 rounded-full"
+              className="text-sidebar-foreground/70 hover:text-sidebar-foreground size-8 rounded-lg"
               variant="ghost"
               type="button"
+              aria-label="Settings"
             >
               <Settings />
             </Button>
@@ -74,7 +75,7 @@ function SettingsDialog() {
                 </span>
               </div>
               <Switch
-                id="darkMode"
+                id="wrapTabs"
                 checked={preferences?.isWrapTabs}
                 onCheckedChange={(checked) =>
                   setPreference({
@@ -98,7 +99,7 @@ function SettingsDialog() {
                 openExternalLink('https://github.com/jumpcutfindo/fanyi-v2')
               }
             >
-              <SiGithub className="fill-muted-foreground group-hover:fill-accent" />
+              <SiGithub className="fill-muted-foreground group-hover:fill-primary" />
             </Button>
           </div>
         </DialogContent>

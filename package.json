@@ -23,11 +23,12 @@
     "lint:fix": "eslint . --fix --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "design:check": "node scripts/check-design-tokens.mjs",
     "preview": "vite preview",
     "fix": "pnpm run lint:fix && pnpm run format",
     "tauri": "tauri",
     "setup:rust": "node scripts/provision-rust.mjs",
-    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck:node && pnpm run build:app && pnpm run test:ci",
+    "check": "pnpm run lint && pnpm run format:check && pnpm run design:check && pnpm run typecheck:node && pnpm run build:app && pnpm run test:ci",
     "check:rust": "node scripts/provision-rust.mjs && cargo fmt --manifest-path src/tauri/Cargo.toml --check && cargo clippy --manifest-path src/tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path src/tauri/Cargo.toml"
   },
   "dependencies": {
@@ -80,7 +81,6 @@
     "globals": "^16.3.0",
     "jsdom": "^27.4.0",
     "lucide-react": "^0.539.0",
-    "next-themes": "^0.4.6",
     "opencc-js": "^1.0.5",
     "prettier": "3.6.2",
     "prettier-eslint": "^16.4.2",

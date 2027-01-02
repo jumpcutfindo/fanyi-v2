@@ -10,11 +10,7 @@ import { Button } from '@renderer/components/ui/Button';
 import { ExternalTranslation } from '@renderer/features/translation/components/ExternalTranslation';
 import { cn } from '@renderer/lib/utils';
 
-const highlightClass = [
-  'border-accent',
-  'dark:border-primary',
-  'dark:bg-accent',
-];
+const highlightClass = ['bg-selected', 'text-selected-foreground'];
 
 interface TranslationListProps {
   ocrResult: OcrResult;
@@ -125,7 +121,7 @@ export function TranslationList({ translations }: TranslationListProps) {
                     className={cn(
                       'flex-1 px-2 py-1 text-lg font-normal',
                       activeWord === t.simplified
-                        ? 'border-primary dark:border-primary'
+                        ? 'border-selected-border bg-selected text-selected-foreground hover:bg-selected/80'
                         : ''
                     )}
                     onClick={() => {
@@ -152,7 +148,7 @@ export function TranslationList({ translations }: TranslationListProps) {
           </div>
         )}
       </Panel>
-      <PanelResizeHandle className="flex h-full items-center border-e hover:border-e-black/20" />
+      <PanelResizeHandle className="hover:border-e-foreground/20 flex h-full items-center border-e transition-colors" />
       <Panel
         className="flex h-full grow flex-col items-center justify-center gap-2 overflow-auto"
         minSize={25}
@@ -186,7 +182,7 @@ export function TranslationList({ translations }: TranslationListProps) {
           </>
         )}
       </Panel>
-      <PanelResizeHandle className="flex h-full items-center border-e hover:border-e-black/20" />
+      <PanelResizeHandle className="hover:border-e-foreground/20 flex h-full items-center border-e transition-colors" />
       <Panel minSize={25} defaultSize={44} collapsible>
         <ExternalTranslation entry={selectedEntry} />
       </Panel>
