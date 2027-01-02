@@ -84,6 +84,9 @@ at [docs/rust/README.md](docs/rust/README.md); keep the project gates
   or trade-off changes, or a manual procedure changes.
 - Do not add behavior summaries that restate code, config values, file
   inventories, or tests; link to the owning code, config, or tests instead.
+- Do not add volatile snapshots of build output or measurements (bundle or
+  binary sizes, test counts) to docs; record relevant measurements in the PR
+  when needed.
 - A behavior-changing PR updates only the owning doc when those conditions
   apply; code, config, and tests are the source of truth for current behavior.
 - Keep `AGENTS.md` short and link to the owning doc instead of repeating it.

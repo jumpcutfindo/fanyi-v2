@@ -91,8 +91,7 @@ Latin-script languages including Finnish.
   roughly an order of magnitude lower and bundled models are ~15 MiB.
 - The Rust binary grows by the statically linked MNN runtime (~6-9 MiB
   stripped/release depending on optimizations) and the Windows build uses the
-  static CRT; package/binary sizes are recorded in
-  [packaging.md](../packaging.md).
+  static CRT.
 - Building the Tauri crate on a clean checkout requires network access once
   for the pinned MNN archive (and libclang on Windows), or a warm
   `.rust-deps` cache, plus Node and `tar` (bsdtar on Windows). Linux CI uses

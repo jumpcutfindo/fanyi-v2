@@ -72,22 +72,6 @@ Tracked files under `src/tauri/resources/` ship at the install root:
 Update the notice table and license files when adding a runtime dependency;
 keep the source metadata tracked and model payloads provisioned.
 
-## Size snapshot (Windows x64 release)
-
-Measured from the `2.0.1` NSIS build on 2027-01-02:
-
-| Artifact/resource | Size |
-| --- | ---: |
-| `Fanyi_2.0.1_x64-setup.exe` | 27,259,348 bytes (26.00 MiB) |
-| `fanyi.exe` | 34,534,912 bytes (32.93 MiB) |
-| Installed payload (exe + resources + notices) | 59,851,444 bytes (57.08 MiB) |
-| `cedict_ts.u8` | 9,610,302 bytes (9.17 MiB) |
-| PP-OCRv6 small det / rec / charset | 4,965,224 / 10,646,760 / 74,947 bytes (14.96 MiB total) |
-| Notices and license files | 19,299 bytes |
-
-The installer uses LZMA compression and the binary statically links MNN.
-WebView2 is supplied by the OS, not bundled.
-
 ## Verification
 
 The automated gate does not exercise packaging or a packaged real OCR run.

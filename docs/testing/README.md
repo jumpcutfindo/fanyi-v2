@@ -43,9 +43,8 @@ Real desktop smoke (Windows, isolated dev data):
   next OCR run reflects the change.
 - Confirm the running app has no external OCR process (only the app and
   WebView2 runtime processes), test the missing-model error path by pointing
-  the resources directory at missing models, record latency and binary/model
-  size, and quit to confirm `cleanup_before_exit` drains in-flight OCR and
-  exits cleanly.
+  the resources directory at missing models, and quit to confirm
+  `cleanup_before_exit` drains in-flight OCR and exits cleanly.
 - Verify only the isolated dev app data directory is used (see
   [architecture.md](../architecture.md#data-and-paths)); never touch
   production `%APPDATA%/fanyi`.
