@@ -46,7 +46,7 @@ export function TranslationImage({
   };
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-black/20">
+    <div className="bg-image-backdrop flex h-full w-full flex-col items-center justify-center">
       <div className="flex h-0 grow">
         <img
           src={screenshotUrl}

@@ -1,0 +1,130 @@
+/*
+ * Design token primitives and theme semantics.
+ *
+ * Raw colour values belong only in this file. Components consume semantic
+ * tokens through Tailwind utilities (for example `bg-primary`) and must not
+ * use palette values directly.
+ *
+ * The brand ramp is Fanyi's own and stays shared across themes. Surface,
+ * interaction, border, and status colours are adapted from OpenChamber:
+ * `openchamber-light` for the warm paper light theme and `opencode-dark` for
+ * the neutral dark theme. Primary, selection, focus, and highlight roles stay
+ * anchored on the Fanyi brand ramp.
+ */
+
+:root {
+  /* Brand ramp anchored on the Fanyi icon (#2d41f0). */
+  --brand-50: oklch(0.97 0.015 268);
+  --brand-100: oklch(0.94 0.035 268);
+  --brand-200: oklch(0.89 0.07 268);
+  --brand-300: oklch(0.81 0.115 268);
+  --brand-400: oklch(0.7 0.18 268);
+  --brand-500: oklch(0.58 0.23 268);
+  --brand-600: oklch(0.496 0.256 268.4);
+  --brand-700: oklch(0.43 0.215 268);
+  --brand-800: oklch(0.36 0.17 268);
+  --brand-900: oklch(0.3 0.12 268);
+  --brand-950: oklch(0.22 0.075 268);
+
+  --radius: 0.625rem;
+}
+
+:root {
+  color-scheme: light;
+
+  --background: #fdfcfa;
+  --foreground: #262521;
+
+  --card: #fdfcfa;
+  --card-foreground: #262521;
+  --popover: #f3f2f0;
+  --popover-foreground: #262521;
+
+  --primary: var(--brand-600);
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #262521;
+  --muted: #f7f6f4;
+  --muted-foreground: #696960;
+  --accent: #0000000a;
+  --accent-foreground: #262521;
+
+  --selected: var(--brand-100);
+  --selected-foreground: var(--brand-700);
+  --selected-border: var(--brand-500);
+
+  --destructive: #b7493f;
+  --destructive-foreground: #fdfcfa;
+  --success: #517734;
+  --warning: #886914;
+  --info: #2c6ebd;
+
+  --border: #e5e1debf;
+  --input: #cbc7c2;
+  --ring: var(--brand-500);
+  --highlight-ring: color-mix(in oklab, var(--brand-500) 45%, transparent);
+  --preview: #f7f6f4;
+  --image-backdrop: #e8e7e4;
+  --overlay: #39393420;
+
+  --sidebar: #fdfcfa;
+  --sidebar-foreground: #262521;
+  --sidebar-primary: var(--brand-600);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #0000000a;
+  --sidebar-accent-foreground: #262521;
+  --sidebar-border: #e5e1debf;
+  --sidebar-ring: var(--brand-500);
+
+  --scrollbar-thumb: #cbc7c2;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #14161c;
+  --foreground: #ededed;
+
+  --card: #191c23;
+  --card-foreground: #ededed;
+  --popover: #1c1f27;
+  --popover-foreground: #ededed;
+
+  --primary: var(--brand-400);
+  --primary-foreground: var(--brand-950);
+  --secondary: #e8ebff13;
+  --secondary-foreground: #ededed;
+  --muted: #090a0e;
+  --muted-foreground: #8a8a8a;
+  --accent: #e8ebff0e;
+  --accent-foreground: #ededed;
+
+  --selected: var(--brand-900);
+  --selected-foreground: var(--brand-100);
+  --selected-border: var(--brand-400);
+
+  --destructive: #f17471;
+  --destructive-foreground: #14161c;
+  --success: #6bd586;
+  --warning: #f2cf76;
+  --info: #7698fd;
+
+  --border: #e8ebff26;
+  --input: #e8ebff40;
+  --ring: var(--brand-400);
+  --highlight-ring: color-mix(in oklab, var(--brand-400) 35%, transparent);
+  --preview: #04050a;
+  --image-backdrop: var(--card);
+  --overlay: #090a0eb3;
+
+  --sidebar: #090a0e;
+  --sidebar-foreground: #ededed;
+  --sidebar-primary: var(--brand-400);
+  --sidebar-primary-foreground: var(--brand-950);
+  --sidebar-accent: #e8ebff0e;
+  --sidebar-accent-foreground: #ededed;
+  --sidebar-border: #e8ebff26;
+  --sidebar-ring: var(--brand-400);
+
+  --scrollbar-thumb: #e8ebff40;
+}

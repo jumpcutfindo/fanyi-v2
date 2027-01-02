@@ -35,7 +35,7 @@ export function TranslationTabContent({ tab }: TranslationTabContentProps) {
   } = useGetOcrWithScreenshotQuery(id, screenshotBuffer);
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center">
+    <div className="bg-background flex h-full w-full flex-col items-center justify-center">
       {isOcrTextPending ? (
         <div className="flex flex-col items-center gap-8">
           <img
@@ -43,7 +43,7 @@ export function TranslationTabContent({ tab }: TranslationTabContentProps) {
             loading="lazy"
             decoding="async"
             className={cn(
-              'max-h-120 w-full bg-black/20 object-scale-down lg:max-h-180'
+              'bg-image-backdrop max-h-120 w-full object-scale-down lg:max-h-180'
             )}
           />
           <Loader2Icon className="animate-spin" />
@@ -56,7 +56,7 @@ export function TranslationTabContent({ tab }: TranslationTabContentProps) {
             loading="lazy"
             decoding="async"
             className={cn(
-              'max-h-120 w-full bg-black/20 object-scale-down lg:max-h-180'
+              'bg-image-backdrop max-h-120 w-full object-scale-down lg:max-h-180'
             )}
           />
           <span className="text-destructive">Failed to read the image.</span>
@@ -95,7 +95,7 @@ export function TranslationTabContent({ tab }: TranslationTabContentProps) {
               }}
             />
           </Panel>
-          <PanelResizeHandle className="flex w-full items-center border-t hover:border-t-black/20" />
+          <PanelResizeHandle className="hover:border-t-foreground/20 flex w-full items-center border-t transition-colors" />
           <Panel
             ref={translationListRef}
             defaultValue={75}

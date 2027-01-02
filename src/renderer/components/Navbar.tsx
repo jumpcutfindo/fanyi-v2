@@ -8,22 +8,39 @@ import {
 } from '@renderer/components/ui/Tooltip';
 import { SettingsDialog } from '@renderer/features/preferences/components/SettingsDialog';
 import { useDarkMode } from '@renderer/hooks/useDarkMode.hook';
+import { cn } from '@renderer/lib/utils';
 import { useNavbarStore } from '@renderer/stores/useNavbarStore';
 
-const buttonClassName = 'size-8 rounded-full p-2';
+const buttonClassName = 'size-8 rounded-lg p-2';
+
+const activeButtonClassName =
+  'bg-selected text-selected-foreground hover:bg-selected hover:text-selected-foreground shadow-xs';
 
 export function Navbar() {
-  const { setNavbarState } = useNavbarStore();
+  const { navbarState, setNavbarState } = useNavbarStore();
 
   const { isDarkMode, toggleDarkMode } = useDarkMode();
 
+  const getButtonClassName = (isActive: boolean) =>
+    cn(
+      buttonClassName,
+      isActive
+        ? activeButtonClassName
+        : 'text-sidebar-foreground/70 hover:text-sidebar-foreground'
+    );
+
   return (
-    <div className="flex h-full flex-col gap-2 border-r p-2">
+    <nav
+      aria-label="Primary"
+      className="bg-sidebar border-sidebar-border flex h-full flex-col gap-1.5 border-r p-2"
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            className={buttonClassName}
+            className={getButtonClassName(navbarState === 'screenshot')}
+            aria-label="Screenshot"
+            aria-current={navbarState === 'screenshot' ? 'page' : undefined}
             onClick={() => setNavbarState('screenshot')}
           >
             <Camera />
@@ -35,7 +52,9 @@ export function Navbar() {
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            className={buttonClassName}
+            className={getButtonClassName(navbarState === 'dictionaries')}
+            aria-label="Dictionaries"
+            aria-current={navbarState === 'dictionaries' ? 'page' : undefined}
             onClick={() => setNavbarState('dictionaries')}
           >
             <BookOpen />
@@ -44,18 +63,24 @@ export function Navbar() {
         <TooltipContent side="right">Dictionaries</TooltipContent>
       </Tooltip>
 
-      <div className="mt-auto flex flex-col justify-center gap-2">
+      <div className="mt-auto flex flex-col justify-center gap-1.5">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              className={buttonClassName}
+              className={cn(
+                buttonClassName,
+                'text-sidebar-foreground/70 hover:text-sidebar-foreground'
+              )}
+              aria-label={
+                isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'
+              }
               onClick={() => toggleDarkMode()}
             >
               {isDarkMode ? (
-                <Moon className="fill-foreground size-3.5" />
+                <Moon className="size-3.5 fill-current" />
               ) : (
-                <Sun className="fill-foreground size-3.5" />
+                <Sun className="size-3.5 fill-current" />
               )}
             </Button>
           </TooltipTrigger>
@@ -68,6 +93,6 @@ export function Navbar() {
           <TooltipContent side="right">Settings</TooltipContent>
         </Tooltip>
       </div>
-    </div>
+    </nav>
   );
 }

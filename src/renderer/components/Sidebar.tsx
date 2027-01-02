@@ -12,7 +12,10 @@ export function SidebarContainer({
 }: SidebarContainerProps) {
   return (
     <div
-      className={cn('flex h-full flex-col gap-4 border-r', className)}
+      className={cn(
+        'bg-sidebar text-sidebar-foreground border-sidebar-border flex h-full flex-col gap-4 border-r',
+        className
+      )}
       {...props}
     >
       {children}
@@ -55,7 +58,7 @@ export function SidebarHeader({ title, children, onBack }: SidebarHeaderProps) {
             <ArrowLeft />
           </Button>
         ) : null}
-        <h1 className="text-sm font-bold">{title}</h1>
+        <h1 className="text-sm font-semibold">{title}</h1>
       </span>
       {children}
     </div>
@@ -67,7 +70,12 @@ export function SidebarFooter({
   className,
 }: React.ComponentProps<'div'>) {
   return (
-    <div className={cn('bg-card sticky bottom-0 flex border-t p-4', className)}>
+    <div
+      className={cn(
+        'bg-sidebar border-sidebar-border sticky bottom-0 flex border-t p-4',
+        className
+      )}
+    >
       {children}
     </div>
   );

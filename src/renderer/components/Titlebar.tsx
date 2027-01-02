@@ -8,7 +8,7 @@ import { useNavbarStore } from '@renderer/stores/useNavbarStore';
 import { useTabStore } from '@renderer/stores/useTabStore';
 
 const controlButtonClassName =
-  'inline-flex h-full w-11 items-center justify-center text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:outline-none';
+  'text-sidebar-foreground/75 hover:bg-accent hover:text-sidebar-foreground focus-visible:bg-accent focus-visible:text-sidebar-foreground focus-visible:ring-ring inline-flex h-full w-11 items-center justify-center transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none';
 
 function WindowControls() {
   const [isMaximized, setIsMaximized] = useState(false);
@@ -73,7 +73,7 @@ function WindowControls() {
         aria-label="Close"
         className={cn(
           controlButtonClassName,
-          'hover:bg-[#e81123] hover:text-white focus-visible:bg-[#e81123] focus-visible:text-white'
+          'hover:bg-destructive hover:text-destructive-foreground focus-visible:bg-destructive focus-visible:text-destructive-foreground focus-visible:ring-destructive/30'
         )}
         onClick={() => void appWindow.close()}
       >
@@ -116,7 +116,7 @@ function Titlebar() {
   return (
     <div
       className={cn(
-        'bg-card relative flex h-9 flex-row items-center border-b text-xs select-none',
+        'bg-sidebar text-sidebar-foreground border-sidebar-border relative flex h-9 flex-row items-center border-b text-xs select-none',
         isMacintosh ? 'flex-row-reverse px-2' : 'flex-row pl-2'
       )}
       data-tauri-drag-region="deep"
@@ -127,7 +127,7 @@ function Titlebar() {
         className="size-5 shrink-0"
         draggable={false}
       />
-      <span className="min-w-0 grow truncate text-center">
+      <span className="text-sidebar-foreground/75 min-w-0 grow truncate text-center font-medium">
         {getHelperText()}
       </span>
       {showWindowControls && <WindowControls />}
