@@ -43,9 +43,8 @@ Real desktop smoke (Windows, isolated dev data):
   next OCR run reflects the change.
 - Confirm the running app has no external OCR process (only the app and
   WebView2 runtime processes), test the missing-model error path by pointing
-  the resources directory at missing models, record latency and binary/model
-  size, and quit to confirm `cleanup_before_exit` drains in-flight OCR and
-  exits cleanly.
+  the resources directory at missing models, and quit to confirm
+  `cleanup_before_exit` drains in-flight OCR and exits cleanly.
 - Verify only the isolated dev app data directory is used (see
   [architecture.md](../architecture.md#data-and-paths)); never touch
   production `%APPDATA%/fanyi`.
@@ -74,6 +73,14 @@ Real desktop smoke (Windows, isolated dev data):
   app and valid dictionaries still load.
 - Verify only the isolated dev app data directory is used; never touch
   production `%APPDATA%/fanyi`.
+
+## Manual logging verification
+
+- Run the packaged app (ideally an isolated smoke variant) and confirm
+  startup/trace entries reach `%LOCALAPPDATA%\fanyi\logs\fanyi.log`; dev writes
+  `fanyi-dev.log` in the same directory. Relaunch to confirm the previous
+  session rotates to a dated archive, and verify warnings/errors appear
+  without OCR text, definitions, or screenshot bytes in the log.
 
 ## Manual package verification
 

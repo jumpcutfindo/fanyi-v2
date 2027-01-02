@@ -52,3 +52,5 @@ The full script list lives in `package.json`; packaging commands are in
   [architecture.md](./architecture.md).
 - Services and commands return explicit `Result<_, String>` errors with
   actionable messages.
+- Use `log::warn!`/`log::error!` for failures and `log::trace!` for notable
+  actions; never log OCR text, dictionary content, or screenshot bytes.

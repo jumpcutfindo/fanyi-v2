@@ -109,6 +109,7 @@ impl KeybindService {
         };
 
         if disabled {
+            log::trace!("registered keybind `{raw}` for binding `{id}` (keybinds disabled)");
             return Ok(());
         }
 
@@ -118,6 +119,7 @@ impl KeybindService {
             return Err(format!("failed to register keybind `{raw}`: {error}"));
         }
 
+        log::trace!("registered keybind `{raw}` for binding `{id}`");
         Ok(())
     }
 
@@ -190,6 +192,7 @@ impl KeybindService {
             action,
         });
 
+        log::trace!("replaced keybind `{raw}` for binding `{id}`");
         Ok(())
     }
 
@@ -219,6 +222,7 @@ impl KeybindService {
             }
         }
 
+        log::trace!("removed keybind for binding `{id}`");
         Ok(())
     }
 
@@ -246,9 +250,10 @@ impl KeybindService {
 
         for (binding_id, shortcut) in shortcuts {
             if let Err(error) = self.backend.unregister(shortcut) {
-                eprintln!("failed to disable keybind for binding `{binding_id}`: {error}");
+                log::error!("failed to disable keybind for binding `{binding_id}`: {error}");
             }
         }
+        log::trace!("disabled keybinds");
     }
 
     /// Re-registers custom shortcuts after a disable, idempotently.
@@ -284,10 +289,11 @@ impl KeybindService {
                     }
                 }
                 Err(error) => {
-                    eprintln!("failed to enable keybind for binding `{binding_id}`: {error}");
+                    log::error!("failed to enable keybind for binding `{binding_id}`: {error}");
                 }
             }
         }
+        log::trace!("enabled keybinds");
     }
 
     /// Returns the action bound to a shortcut while keybinds are enabled.

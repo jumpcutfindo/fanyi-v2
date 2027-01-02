@@ -240,7 +240,9 @@ pub fn remove_preset(
 pub fn get_screenshot_presets(
     stores: State<'_, Stores>,
 ) -> Result<Vec<CustomScreenshotPreset>, String> {
-    read_presets(&stores.presets)
+    let presets = read_presets(&stores.presets)?;
+    log::trace!("loaded {} screenshot presets", presets.len());
+    Ok(presets)
 }
 
 fn active_keybind(preset: &CustomScreenshotPreset) -> Option<&str> {
@@ -257,8 +259,13 @@ fn trigger_action(app: &AppHandle, preset: &CustomScreenshotPreset) -> KeybindAc
         let app = app.clone();
         let preset = preset.clone();
         tauri::async_runtime::spawn(async move {
+            log::trace!(
+                "preset shortcut fired for `{}` ({})",
+                preset.name,
+                preset.id
+            );
             if let Err(error) = trigger_preset(&app, &preset).await {
-                eprintln!("failed to trigger preset `{}`: {error}", preset.name);
+                log::error!("failed to trigger preset `{}`: {error}", preset.name);
             }
         });
     })
@@ -273,7 +280,12 @@ fn register_preset_keybind(
     let Some(keybind) = active_keybind(preset) else {
         return Ok(());
     };
-    keybinds.register(&preset.id, keybind, trigger_action(app, preset))
+    keybinds.register(&preset.id, keybind, trigger_action(app, preset))?;
+    log::trace!(
+        "registered preset keybind `{keybind}` for `{}`",
+        preset.name
+    );
+    Ok(())
 }
 
 /// Replaces the preset's registered keybind, removing it when cleared.
@@ -285,7 +297,9 @@ fn replace_preset_keybind(
     let Some(keybind) = active_keybind(preset) else {
         return keybinds.remove(&preset.id);
     };
-    keybinds.replace(&preset.id, keybind, trigger_action(app, preset))
+    keybinds.replace(&preset.id, keybind, trigger_action(app, preset))?;
+    log::trace!("updated preset keybind `{keybind}` for `{}`", preset.name);
+    Ok(())
 }
 
 /// Rolls the runtime back to the previously stored preset binding.
@@ -310,13 +324,18 @@ pub async fn add_screenshot_preset(
     register_preset_keybind(&app, &keybinds, &created)?;
     if let Err(error) = write_presets(&stores.presets, &presets) {
         if let Err(rollback_error) = keybinds.remove(&created.id) {
-            eprintln!(
+            log::error!(
                 "failed to roll back keybind for preset `{}`: {rollback_error}",
                 created.name
             );
         }
         return Err(error);
     }
+    log::trace!(
+        "added screenshot preset `{}` ({})",
+        created.name,
+        created.id
+    );
     Ok(created)
 }
 
@@ -332,13 +351,18 @@ pub async fn update_screenshot_preset(
         replace_preset_keybind(&app, &keybinds, &preset)?;
         if let Err(error) = write_presets(&stores.presets, &presets) {
             if let Err(rollback_error) = rollback_preset_keybind(&app, &keybinds, &previous) {
-                eprintln!(
+                log::error!(
                     "failed to roll back keybind for preset `{}`: {rollback_error}",
                     previous.name
                 );
             }
             return Err(error);
         }
+        log::trace!(
+            "updated screenshot preset `{}` ({})",
+            preset.name,
+            preset.id
+        );
     }
     Ok(())
 }
@@ -355,13 +379,18 @@ pub async fn delete_screenshot_preset(
         keybinds.remove(&removed.id)?;
         if let Err(error) = write_presets(&stores.presets, &presets) {
             if let Err(rollback_error) = register_preset_keybind(&app, &keybinds, &removed) {
-                eprintln!(
+                log::error!(
                     "failed to roll back keybind for preset `{}`: {rollback_error}",
                     removed.name
                 );
             }
             return Err(error);
         }
+        log::trace!(
+            "deleted screenshot preset `{}` ({})",
+            removed.name,
+            removed.id
+        );
     }
     Ok(())
 }
@@ -374,15 +403,16 @@ pub async fn register_preset_keybinds(app: &AppHandle) {
         match read_presets(&stores.presets) {
             Ok(presets) => presets,
             Err(error) => {
-                eprintln!("failed to read presets for keybind registration: {error}");
+                log::error!("failed to read presets for keybind registration: {error}");
                 return;
             }
         }
     };
     let keybinds = app.state::<KeybindService>();
+    log::trace!("registering keybinds for {} presets", presets.len());
     for preset in &presets {
         if let Err(error) = register_preset_keybind(app, &keybinds, preset) {
-            eprintln!(
+            log::warn!(
                 "failed to register keybind for preset `{}`: {error}",
                 preset.name
             );

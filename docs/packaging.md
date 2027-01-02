@@ -62,31 +62,15 @@ Tracked files under `src/tauri/resources/` ship at the install root:
 
 - `THIRD-PARTY-NOTICES.md` covers the native runtime components: `ocr-rs`
   2.4.1, MNN prebuilt, PaddleOCR PP-OCRv6 small models/charset (all
-  Apache-2.0), and `jieba-rs` 0.12.1, `pinyin_pro` 3.29.4, and `frizbee`
-  0.13.0 (all MIT).
+  Apache-2.0), and `jieba-rs` 0.12.1, `pinyin_pro` 3.29.4, `frizbee` 0.13.0,
+  `tauri-plugin-log` 2.10.2, and `log` 0.4.35 (all MIT).
 - `licenses/LICENSE-APACHE-2.0.txt` contains the Apache-2.0 license text.
-- `licenses/LICENSE-MIT-jieba-rs.txt`, `LICENSE-MIT-pinyin_pro.txt`, and
-  `LICENSE-MIT-frizbee.txt` contain the MIT license texts and copyright
-  notices.
+- `licenses/LICENSE-MIT-jieba-rs.txt`, `LICENSE-MIT-pinyin_pro.txt`,
+  `LICENSE-MIT-frizbee.txt`, `LICENSE-MIT-tauri-plugin-log.txt`, and
+  `LICENSE-MIT-log.txt` contain the MIT license texts and copyright notices.
 
 Update the notice table and license files when adding a runtime dependency;
 keep the source metadata tracked and model payloads provisioned.
-
-## Size snapshot (Windows x64 release)
-
-Measured from the `2.0.1` NSIS build on 2027-01-01:
-
-| Artifact/resource | Size |
-| --- | ---: |
-| `Fanyi_2.0.1_x64-setup.exe` | 27,273,676 bytes (26.01 MiB) |
-| `fanyi.exe` | 34,358,784 bytes (32.77 MiB) |
-| Installed payload (exe + resources + notices) | 59,672,642 bytes (56.91 MiB) |
-| `cedict_ts.u8` | 9,610,302 bytes (9.17 MiB) |
-| PP-OCRv6 small det / rec / charset | 4,965,224 / 10,646,760 / 74,947 bytes (14.96 MiB total) |
-| Notices and license files | 16,625 bytes |
-
-The installer uses LZMA compression and the binary statically links MNN.
-WebView2 is supplied by the OS, not bundled.
 
 ## Verification
 

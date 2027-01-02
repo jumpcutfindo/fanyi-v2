@@ -414,10 +414,11 @@ impl DictionaryService {
     /// failures are logged and still returned by the first command that needs
     /// the data.
     pub fn start_background_init(&self) {
+        log::trace!("starting dictionary background initialization");
         let service = self.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(error) = service.ensure_loaded().await {
-                eprintln!("dictionary service failed to initialize: {error}");
+                log::error!("dictionary service failed to initialize: {error}");
             }
         });
     }
@@ -452,6 +453,9 @@ impl DictionaryService {
                 Ok(Err(error)) => Err(error),
                 Err(error) => Err(format!("dictionary initialization task failed: {error}")),
             };
+        if result.is_ok() {
+            log::trace!("dictionary store loaded");
+        }
         let mut cache = self
             .inner
             .cache
@@ -495,7 +499,7 @@ impl DictionaryService {
         })
         .await
         {
-            eprintln!("failed to update dictionary tokenizer: {error}");
+            log::error!("failed to update dictionary tokenizer: {error}");
         }
 
         Ok(result)
@@ -503,7 +507,9 @@ impl DictionaryService {
 
     pub async fn list_dictionaries(&self) -> Result<Vec<DictionaryMinimal>, String> {
         let store = self.ensure_loaded().await?;
-        Ok(store.list_minimal())
+        let dictionaries = store.list_minimal();
+        log::trace!("listed {} dictionaries", dictionaries.len());
+        Ok(dictionaries)
     }
 
     pub async fn search(
@@ -512,12 +518,20 @@ impl DictionaryService {
         options: &DictionarySearchOptions,
     ) -> Result<Vec<DictionaryEntry>, String> {
         let store = self.ensure_loaded().await?;
-        Ok(store.search(query, options))
+        let results = store.search(query, options);
+        log::trace!(
+            "dictionary search for {} characters returned {} results",
+            query.chars().count(),
+            results.len()
+        );
+        Ok(results)
     }
 
     pub async fn entry_of_word(&self, word: &str) -> Result<Option<DictionaryEntry>, String> {
         let store = self.ensure_loaded().await?;
-        Ok(store.get_entry(word))
+        let entry = store.get_entry(word);
+        log::trace!("dictionary lookup found entry: {}", entry.is_some());
+        Ok(entry)
     }
 
     pub async fn entries_for_words(
@@ -525,16 +539,25 @@ impl DictionaryService {
         words: &[String],
     ) -> Result<Vec<DictionaryEntry>, String> {
         let store = self.ensure_loaded().await?;
-        Ok(store.entries_for_words(words))
+        let entries = store.entries_for_words(words);
+        log::trace!(
+            "dictionary lookup across {} words returned {} entries",
+            words.len(),
+            entries.len()
+        );
+        Ok(entries)
     }
 
     pub async fn segment_text(&self, text: &str) -> Result<Vec<String>, String> {
         let store = self.ensure_loaded().await?;
         let tokenizer = Arc::clone(&self.inner.tokenizer);
         let text = text.to_string();
-        tokio::task::spawn_blocking(move || tokenizer.segment(|| store.all_words(), &text))
-            .await
-            .map_err(|error| format!("dictionary segmentation task failed: {error}"))
+        let tokens =
+            tokio::task::spawn_blocking(move || tokenizer.segment(|| store.all_words(), &text))
+                .await
+                .map_err(|error| format!("dictionary segmentation task failed: {error}"))?;
+        log::trace!("segmented text into {} tokens", tokens.len());
+        Ok(tokens)
     }
 
     pub async fn create_dictionary(
@@ -542,22 +565,29 @@ impl DictionaryService {
         payload: CreateDictionaryPayload,
     ) -> Result<DictionaryMinimal, String> {
         local::validate_dictionary_name(&payload.name)?;
-        self.with_store_update(move |store, directory| {
-            let now = current_iso8601();
-            let id = Uuid::new_v4().to_string();
-            let core = build_core(&[], &id, DictionaryType::Custom, &payload.name, &now, &now);
-            let local = LocalDictionary {
-                core,
-                raw_entries: Vec::new(),
-                url: payload.url,
-            };
-            local::save_local_dictionary(directory, &local.file())?;
-            let minimal = local.core.minimal();
-            let mut new_store = (*store).clone();
-            new_store.locals.push(Arc::new(local));
-            Ok((new_store, minimal))
-        })
-        .await
+        let dictionary = self
+            .with_store_update(move |store, directory| {
+                let now = current_iso8601();
+                let id = Uuid::new_v4().to_string();
+                let core = build_core(&[], &id, DictionaryType::Custom, &payload.name, &now, &now);
+                let local = LocalDictionary {
+                    core,
+                    raw_entries: Vec::new(),
+                    url: payload.url,
+                };
+                local::save_local_dictionary(directory, &local.file())?;
+                let minimal = local.core.minimal();
+                let mut new_store = (*store).clone();
+                new_store.locals.push(Arc::new(local));
+                Ok((new_store, minimal))
+            })
+            .await?;
+        log::trace!(
+            "created dictionary `{}` ({})",
+            dictionary.name,
+            dictionary.id
+        );
+        Ok(dictionary)
     }
 
     pub async fn update_dictionary(
@@ -566,31 +596,39 @@ impl DictionaryService {
     ) -> Result<DictionaryMinimal, String> {
         local::validate_dictionary_id(&payload.id)?;
         local::validate_dictionary_name(&payload.name)?;
-        self.with_store_update(move |store, directory| {
-            let index = store
-                .locals
-                .iter()
-                .position(|local| local.core.id == payload.id)
-                .ok_or_else(|| format!("local dictionary not found: {}", payload.id))?;
-            let existing = &store.locals[index];
-            let updated = rebuild_local(
-                existing,
-                existing.raw_entries.clone(),
-                payload.name,
-                payload.url,
-                current_iso8601(),
-            );
-            local::save_local_dictionary(directory, &updated.file())?;
-            let minimal = updated.core.minimal();
-            let mut new_store = (*store).clone();
-            new_store.locals[index] = Arc::new(updated);
-            Ok((new_store, minimal))
-        })
-        .await
+        let dictionary = self
+            .with_store_update(move |store, directory| {
+                let index = store
+                    .locals
+                    .iter()
+                    .position(|local| local.core.id == payload.id)
+                    .ok_or_else(|| format!("local dictionary not found: {}", payload.id))?;
+                let existing = &store.locals[index];
+                let updated = rebuild_local(
+                    existing,
+                    existing.raw_entries.clone(),
+                    payload.name,
+                    payload.url,
+                    current_iso8601(),
+                );
+                local::save_local_dictionary(directory, &updated.file())?;
+                let minimal = updated.core.minimal();
+                let mut new_store = (*store).clone();
+                new_store.locals[index] = Arc::new(updated);
+                Ok((new_store, minimal))
+            })
+            .await?;
+        log::trace!(
+            "updated dictionary `{}` ({})",
+            dictionary.name,
+            dictionary.id
+        );
+        Ok(dictionary)
     }
 
     pub async fn delete_dictionary(&self, id: &str) -> Result<(), String> {
         local::validate_dictionary_id(id)?;
+        log::trace!("deleting dictionary {id}");
         let id = id.to_string();
         self.with_store_update(move |store, directory| {
             let index = store
@@ -612,57 +650,64 @@ impl DictionaryService {
         payload: CreateDictionaryEntryPayload,
     ) -> Result<DictionaryEntryResult, String> {
         let dictionary_id = dictionary_id.to_string();
-        self.with_store_update(move |store, directory| {
-            if let Err(error) = validate_entry_payload(&payload) {
-                eprintln!("rejected dictionary entry: {error}");
-                return Ok((
-                    (*store).clone(),
-                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
-                ));
-            }
+        let logged_dictionary_id = dictionary_id.clone();
+        let result = self
+            .with_store_update(move |store, directory| {
+                if let Err(error) = validate_entry_payload(&payload) {
+                    log::warn!("rejected dictionary entry: {error}");
+                    return Ok((
+                        (*store).clone(),
+                        DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                    ));
+                }
 
-            let Some(index) = store
-                .locals
-                .iter()
-                .position(|local| local.core.id == dictionary_id)
-            else {
-                return Ok((
-                    (*store).clone(),
-                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
-                ));
-            };
-            let existing = &store.locals[index];
-            if existing.core.word_map.contains_key(&payload.simplified) {
-                return Ok((
-                    (*store).clone(),
-                    DictionaryEntryResult::status(DictionaryEntryStatus::Duplicate),
-                ));
-            }
+                let Some(index) = store
+                    .locals
+                    .iter()
+                    .position(|local| local.core.id == dictionary_id)
+                else {
+                    return Ok((
+                        (*store).clone(),
+                        DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                    ));
+                };
+                let existing = &store.locals[index];
+                if existing.core.word_map.contains_key(&payload.simplified) {
+                    return Ok((
+                        (*store).clone(),
+                        DictionaryEntryResult::status(DictionaryEntryStatus::Duplicate),
+                    ));
+                }
 
-            let mut raw_entries = existing.raw_entries.clone();
-            raw_entries.push(RawDictionaryEntry {
-                id: Uuid::new_v4().to_string(),
-                simplified: payload.simplified,
-                traditional: payload.traditional,
-                pinyin: payload.pinyin,
-                definitions: payload.definitions.join("/"),
-            });
-            let updated = rebuild_local(
-                existing,
-                raw_entries,
-                existing.core.name.clone(),
-                existing.url.clone(),
-                current_iso8601(),
-            );
-            local::save_local_dictionary(directory, &updated.file())?;
-            let mut new_store = (*store).clone();
-            new_store.locals[index] = Arc::new(updated);
-            Ok((
-                new_store,
-                DictionaryEntryResult::status(DictionaryEntryStatus::Success),
-            ))
-        })
-        .await
+                let mut raw_entries = existing.raw_entries.clone();
+                raw_entries.push(RawDictionaryEntry {
+                    id: Uuid::new_v4().to_string(),
+                    simplified: payload.simplified,
+                    traditional: payload.traditional,
+                    pinyin: payload.pinyin,
+                    definitions: payload.definitions.join("/"),
+                });
+                let updated = rebuild_local(
+                    existing,
+                    raw_entries,
+                    existing.core.name.clone(),
+                    existing.url.clone(),
+                    current_iso8601(),
+                );
+                local::save_local_dictionary(directory, &updated.file())?;
+                let mut new_store = (*store).clone();
+                new_store.locals[index] = Arc::new(updated);
+                Ok((
+                    new_store,
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Success),
+                ))
+            })
+            .await?;
+        log::trace!(
+            "create dictionary entry in {logged_dictionary_id} completed: {:?}",
+            result.status
+        );
+        Ok(result)
     }
 
     pub async fn update_dictionary_entry(
@@ -673,69 +718,77 @@ impl DictionaryService {
     ) -> Result<DictionaryEntryResult, String> {
         let dictionary_id = dictionary_id.to_string();
         let entry_id = entry_id.to_string();
-        self.with_store_update(move |store, directory| {
-            if let Err(error) = validate_entry_payload(&payload) {
-                eprintln!("rejected dictionary entry: {error}");
-                return Ok((
-                    (*store).clone(),
-                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
-                ));
-            }
+        let logged_dictionary_id = dictionary_id.clone();
+        let logged_entry_id = entry_id.clone();
+        let result = self
+            .with_store_update(move |store, directory| {
+                if let Err(error) = validate_entry_payload(&payload) {
+                    log::warn!("rejected dictionary entry: {error}");
+                    return Ok((
+                        (*store).clone(),
+                        DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                    ));
+                }
 
-            let Some(index) = store
-                .locals
-                .iter()
-                .position(|local| local.core.id == dictionary_id)
-            else {
-                return Ok((
-                    (*store).clone(),
-                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
-                ));
-            };
-            let existing = &store.locals[index];
-            let Some(entry_index) = existing
-                .raw_entries
-                .iter()
-                .position(|entry| entry.id == entry_id)
-            else {
-                return Ok((
-                    (*store).clone(),
-                    DictionaryEntryResult::status(DictionaryEntryStatus::Error),
-                ));
-            };
+                let Some(index) = store
+                    .locals
+                    .iter()
+                    .position(|local| local.core.id == dictionary_id)
+                else {
+                    return Ok((
+                        (*store).clone(),
+                        DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                    ));
+                };
+                let existing = &store.locals[index];
+                let Some(entry_index) = existing
+                    .raw_entries
+                    .iter()
+                    .position(|entry| entry.id == entry_id)
+                else {
+                    return Ok((
+                        (*store).clone(),
+                        DictionaryEntryResult::status(DictionaryEntryStatus::Error),
+                    ));
+                };
 
-            if payload.simplified != existing.raw_entries[entry_index].simplified
-                && existing.core.word_map.contains_key(&payload.simplified)
-            {
-                return Ok((
-                    (*store).clone(),
-                    DictionaryEntryResult::status(DictionaryEntryStatus::Duplicate),
-                ));
-            }
+                if payload.simplified != existing.raw_entries[entry_index].simplified
+                    && existing.core.word_map.contains_key(&payload.simplified)
+                {
+                    return Ok((
+                        (*store).clone(),
+                        DictionaryEntryResult::status(DictionaryEntryStatus::Duplicate),
+                    ));
+                }
 
-            let mut raw_entries = existing.raw_entries.clone();
-            let entry = &mut raw_entries[entry_index];
-            entry.simplified = payload.simplified;
-            entry.traditional = payload.traditional;
-            entry.pinyin = payload.pinyin;
-            entry.definitions = payload.definitions.join("/");
+                let mut raw_entries = existing.raw_entries.clone();
+                let entry = &mut raw_entries[entry_index];
+                entry.simplified = payload.simplified;
+                entry.traditional = payload.traditional;
+                entry.pinyin = payload.pinyin;
+                entry.definitions = payload.definitions.join("/");
 
-            let updated = rebuild_local(
-                existing,
-                raw_entries,
-                existing.core.name.clone(),
-                existing.url.clone(),
-                current_iso8601(),
-            );
-            local::save_local_dictionary(directory, &updated.file())?;
-            let mut new_store = (*store).clone();
-            new_store.locals[index] = Arc::new(updated);
-            Ok((
-                new_store,
-                DictionaryEntryResult::status(DictionaryEntryStatus::Success),
-            ))
-        })
-        .await
+                let updated = rebuild_local(
+                    existing,
+                    raw_entries,
+                    existing.core.name.clone(),
+                    existing.url.clone(),
+                    current_iso8601(),
+                );
+                local::save_local_dictionary(directory, &updated.file())?;
+                let mut new_store = (*store).clone();
+                new_store.locals[index] = Arc::new(updated);
+                Ok((
+                    new_store,
+                    DictionaryEntryResult::status(DictionaryEntryStatus::Success),
+                ))
+            })
+            .await?;
+        log::trace!(
+            "update dictionary entry {logged_entry_id} in {logged_dictionary_id} completed: {:?}",
+            result.status
+        );
+        Ok(result)
     }
 
     pub async fn delete_dictionary_entry(
@@ -745,6 +798,8 @@ impl DictionaryService {
     ) -> Result<(), String> {
         let dictionary_id = dictionary_id.to_string();
         let entry_id = entry_id.to_string();
+        let logged_dictionary_id = dictionary_id.clone();
+        let logged_entry_id = entry_id.clone();
         self.with_store_update(move |store, directory| {
             let index = store
                 .locals
@@ -772,7 +827,9 @@ impl DictionaryService {
             new_store.locals[index] = Arc::new(updated);
             Ok((new_store, ()))
         })
-        .await
+        .await?;
+        log::trace!("deleted dictionary entry {logged_entry_id} from {logged_dictionary_id}");
+        Ok(())
     }
 }
 

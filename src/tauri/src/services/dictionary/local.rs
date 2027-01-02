@@ -149,7 +149,7 @@ pub(super) fn load_local_dictionaries(
                     paths.push(path);
                 }
             }
-            Err(error) => eprintln!(
+            Err(error) => log::warn!(
                 "skipping unreadable entry in local dictionaries directory {}: {error}",
                 directory.display()
             ),
@@ -163,7 +163,7 @@ pub(super) fn load_local_dictionaries(
         match parse_local_dictionary_file(&path) {
             Ok(dictionary) => {
                 if !seen_ids.insert(dictionary.id.clone()) {
-                    eprintln!(
+                    log::warn!(
                         "skipping local dictionary {}: duplicate id `{}`",
                         path.display(),
                         dictionary.id
@@ -172,7 +172,7 @@ pub(super) fn load_local_dictionaries(
                 }
                 dictionaries.push(dictionary);
             }
-            Err(error) => eprintln!("skipping local dictionary: {error}"),
+            Err(error) => log::warn!("skipping local dictionary: {error}"),
         }
     }
     Ok(dictionaries)
