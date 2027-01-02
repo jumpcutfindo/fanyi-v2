@@ -35,7 +35,7 @@ export function TranslationTabContent({ tab }: TranslationTabContentProps) {
   } = useGetOcrWithScreenshotQuery(id, screenshotBuffer);
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center">
+    <div className="bg-background flex h-full w-full flex-col items-center justify-center">
       {isOcrTextPending ? (
         <div className="flex flex-col items-center gap-8">
           <img

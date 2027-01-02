@@ -24,8 +24,11 @@ exposed by `@theme inline` in
   colours.
 - In light mode, chrome, cards, controls, and the dictionaries header share
   `background`/`card`; working areas use the darker `muted` surface, and
-  `popover` is reserved for elevated floating layers. New working areas should
-  follow that split instead of adding another background tone.
+  `popover` is reserved for elevated floating layers. Reading panes such as the
+  translation results use the base surface so their cards and controls stay on
+  the same light field; canvas-like working areas (the preview workspace and
+  dictionary results) stay on `muted`. New areas should follow that split
+  instead of adding another background tone.
 
 ### Semantic colour roles
 
