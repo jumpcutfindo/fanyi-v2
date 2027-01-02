@@ -18,7 +18,7 @@ The app is built with **Tauri 2** (Rust core) and **React 19 + TypeScript + Vite
 
 ## Usage
 
-Refer to the [Releases](https://github.com/jumpcutfindo/fanyi-v2/releases) page for downloadable versions of the application for both Windows and MacOS.
+Refer to the [Releases](https://github.com/jumpcutfindo/fanyi-v2/releases) page for downloadable versions of the application.
 
 - OCR and dictionary processing run inside the app; there is no separate OCR runtime to download or manage.
 - For a better experience, create presets to reduce the size of the area you're attempting to translate. Larger areas will take longer to process.
@@ -31,21 +31,9 @@ For more information on dictionaries and available custom dictionaries, see the 
 
 ## Setting Up the Project
 
-Prerequisites:
-
-- Node.js 24.22.3 (see `.nvmrc`).
-- pnpm 12.23.0 (see `packageManager` in `package.json`).
-- Rust 1.100.1 with the Tauri prerequisites for your OS (see [docs/development.md](docs/development.md)).
-- Native OCR build inputs are provisioned by `pnpm setup:rust`; the first run needs network access once for the pinned MNN, `libclang` (Windows), and PP-OCRv6 small model files.
-
-To set up the project:
-
-1. Clone this repository.
-2. Run `pnpm install` in the main folder.
-3. Run `pnpm setup:rust` to provision the native OCR build inputs and models.
-4. Start the app with `pnpm dev`.
-
-Build the Windows NSIS installer with `pnpm build` (see [docs/packaging.md](docs/packaging.md)).
+Prerequisites and setup steps are in [docs/development.md](docs/development.md).
+Start the app with `pnpm dev`; build the Windows NSIS installer with
+`pnpm build` (see [docs/packaging.md](docs/packaging.md)).
 
 ## Developer Notes
 

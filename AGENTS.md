@@ -22,10 +22,9 @@ are the non-negotiables.
 
 ## Validation gate
 
-1. `pnpm check` — run before reporting work done. It runs `lint`,
-   `format:check`, `typecheck:node`, `build:app`, and `test` in CI order, never
-   modifies files, and must leave a clean tree (`git status --porcelain`
-   empty).
+1. `pnpm check` — run before reporting work done. It runs the JS/TS CI checks
+   from `package.json`, never modifies files, and must leave a clean tree
+   (`git status --porcelain` empty).
 2. `pnpm fix` — run first when the change is mechanical (formatting/lint); it
    rewrites files, so re-run `pnpm check` afterwards.
 3. `pnpm check:rust` — required whenever `src/tauri` changes. It
@@ -79,13 +78,15 @@ at [docs/rust/README.md](docs/rust/README.md); keep the project gates
 ## Documentation maintenance
 
 - Docs hold durable context the code cannot show: decisions and reasoning,
-  procedures automation does not cover, conventions, attribution, and the
-  entry-point map. Implementation detail lives in code and configs; a doc that
-  restates it should be trimmed.
+  trade-offs, procedures automation does not cover, conventions, security
+  invariants, attribution, and the entry-point map.
+- Update docs only when an existing doc becomes inaccurate, a durable decision
+  or trade-off changes, or a manual procedure changes.
+- Do not add behavior summaries that restate code, config values, file
+  inventories, or tests; link to the owning code, config, or tests instead.
+- A behavior-changing PR updates only the owning doc when those conditions
+  apply; code, config, and tests are the source of truth for current behavior.
 - Keep `AGENTS.md` short and link to the owning doc instead of repeating it.
-- A behavior-changing PR must update the owning doc (development, testing,
-  architecture, OCR, dictionary, packaging, or Rust) or code/config in the same
-  change.
 - Keep links relative to the file's location and use LF Markdown with no
   frontmatter.
 

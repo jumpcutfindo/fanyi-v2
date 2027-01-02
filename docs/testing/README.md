@@ -27,14 +27,10 @@ headers.
 
 ## Manual Tauri native OCR verification
 
-Automated Rust tests cover fixture OCR, result mapping, fake-engine lifecycle
-behavior, and dictionary-backed `segmented_text`/translations. For a real
-desktop smoke (Windows, isolated dev data):
+Real desktop smoke (Windows, isolated dev data):
 
-- Run `pnpm setup:rust` once (or let `pnpm check:rust` / `pnpm dev` provision).
-  Start the app with `pnpm dev` (or `pnpm tauri dev`); dev OCR models are
-  provisioned from pinned commit/checksums into
-  `src/tauri/resources/ocr/v6-small`.
+- Provision and start the app per [development.md](../development.md#setup)
+  (`pnpm setup:rust` if needed, then `pnpm dev`).
 - Trigger OCR on a safe Chinese sample (for example the checked-in safe
   Chinese OCR fixture or pasted/dropped safe Chinese text) and confirm the
   translation tab shows recognized lines, dictionary words with definitions,
@@ -50,20 +46,16 @@ desktop smoke (Windows, isolated dev data):
   the resources directory at missing models, record latency and binary/model
   size, and quit to confirm `cleanup_before_exit` drains in-flight OCR and
   exits cleanly.
-- Verify only the isolated `fanyi-dev` app data directory is used; never touch
+- Verify only the isolated dev app data directory is used (see
+  [architecture.md](../architecture.md#data-and-paths)); never touch
   production `%APPDATA%/fanyi`.
 
 ## Manual Tauri dictionary verification
 
-Automated Rust tests cover CEDICT parsing, local JSON loading/validation,
-CRUD persistence, pinyin/definition conversion, links, lookup fallback,
-expected search results, OCR segmentation/translations, and error paths;
-Vitest covers the renderer facade. For a real desktop smoke (Windows,
-isolated dev data):
+Real desktop smoke (Windows, isolated dev data):
 
-- Start the app with `pnpm dev` (dev reads `public/cedict_ts.u8`; production
-  resolves the bundled `resource_dir()/cedict_ts.u8`). Open the
-  Dictionaries page and confirm `Default (CEDICT)` appears with 117392 words.
+- Start the app with `pnpm dev`. Open the Dictionaries page and confirm
+  `Default (CEDICT)` appears with 117392 words.
 - Search safe Chinese, English, and pinyin terms (for example `你好`, `hello`,
   `ni hao`, `nǐ hǎo`) and confirm results render; select an entry to open the
   read-only entry view. Numeric pinyin queries such as `ni3 hao3` produce no
@@ -73,43 +65,17 @@ isolated dev data):
   update, and delete an entry, then select that local dictionary and confirm
   search shows only its entries. Confirm updates and deletes are reflected
   immediately in search and lookup and that the dictionary file is written as
-  pretty camelCase JSON at `<app_data_dir>/dictionaries/<id>.json` (dev:
-  `fanyi-dev`). Restart the app and confirm the dictionary and entries reload.
-- Place an existing compatible local dictionary JSON in the isolated
-  `fanyi-dev/dictionaries` directory, restart, and confirm it loads; place a
-  corrupt JSON file there as well and confirm it is skipped with a log message
-  while the app and valid dictionaries still load.
-- Confirm only the isolated `fanyi-dev` data directory is used; never touch
+  pretty camelCase JSON under the dev app data directory (see
+  [ADR 0003](../adr/0003-dictionary-in-rust.md)). Restart the app and confirm
+  the dictionary and entries reload.
+- Place an existing compatible local dictionary JSON in the isolated dev
+  `dictionaries` directory, restart, and confirm it loads; place a corrupt JSON
+  file there as well and confirm it is skipped with a log message while the
+  app and valid dictionaries still load.
+- Verify only the isolated dev app data directory is used; never touch
   production `%APPDATA%/fanyi`.
 
 ## Manual package verification
 
-The automated gate does not exercise packaging or a packaged real OCR run.
-Verify manually when changing packaging, shipped resources, or the installer;
-see [packaging.md](../packaging.md) for the resource layout, NSIS behavior,
-sizes, and notices.
-
-Tauri Windows NSIS:
-
-- Run `pnpm setup:rust` once, then `pnpm tauri build` (or `pnpm build` to
-  provision first); confirm the installer is produced at
-  `src/tauri/target/release/bundle/nsis/Fanyi_<version>_x64-setup.exe`.
-  `7z l <installer>` should list `fanyi.exe`, `cedict_ts.u8`,
-  `THIRD-PARTY-NOTICES.md`, `licenses/*`, `ocr/v6-small/*`, and
-  `uninstall.exe`, with no README/SHA256SUMS, external OCR binary, or runtime
-  payloads.
-- To smoke-test the packaged app without touching production `%APPDATA%/fanyi`
-  or an existing Fanyi install, build a temporary variant with `--config`
-  overriding `productName` and `identifier` (for example `Fanyi Smoke` and
-  `fanyi-s2-10-smoke`), install silently with `/S`, and launch it. Confirm the
-  Dictionaries page shows `Default (CEDICT)` with `117392 words`, search `你好`
-  returns `hello; hi`, OCR on the safe Chinese fixture returns words and
-  dictionary translations, and local dictionaries write under the smoke data
-  directory. Confirm no external OCR process appears and production
-  `%APPDATA%/fanyi` is unchanged. Uninstall the smoke build and confirm its
-  data directory is preserved by default; the uninstaller only deletes app
-  data when "Delete the application data" or `/DELETEAPPDATA` is chosen.
-- Do not install the real package over an existing production Fanyi install
-  unless you are intentionally validating the cutover. Use the installer's
-  default `currentUser` path `%LOCALAPPDATA%\Fanyi` and back up
-  `%APPDATA%\fanyi` before destructive uninstall checks.
+Packaging and packaged-app smoke verification are in
+[packaging.md](../packaging.md#verification).

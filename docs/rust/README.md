@@ -38,8 +38,8 @@ config is for reference only and is not enabled in `Cargo.toml`.
 ## How this applies here
 
 - Prefer these skills when working on Rust in `src/tauri`.
-- Keep the existing project gates: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`,
-  `cargo test`, and `pnpm check:rust`.
+- Keep the existing Rust gates enforced by `pnpm check:rust` (see
+  `package.json` and CI for the exact commands).
 - Apply repo rules over generic advice where they differ: minimal Tauri
   capabilities and Rust-owned privileged work (see
   [../architecture.md](../architecture.md) and
