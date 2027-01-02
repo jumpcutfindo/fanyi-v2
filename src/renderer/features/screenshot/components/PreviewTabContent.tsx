@@ -243,7 +243,7 @@ export function PreviewTabContent({ tab }: PreviewTabContentProps) {
             src={screenshot}
             loading="lazy"
             decoding="async"
-            className={cn('bg-foreground/10 w-full object-scale-down')}
+            className={cn('bg-image-backdrop w-full object-scale-down')}
           />
         ) : null}
       </div>

@@ -43,7 +43,7 @@ export function TranslationTabContent({ tab }: TranslationTabContentProps) {
             loading="lazy"
             decoding="async"
             className={cn(
-              'bg-foreground/10 max-h-120 w-full object-scale-down lg:max-h-180'
+              'bg-image-backdrop max-h-120 w-full object-scale-down lg:max-h-180'
             )}
           />
           <Loader2Icon className="animate-spin" />
@@ -56,7 +56,7 @@ export function TranslationTabContent({ tab }: TranslationTabContentProps) {
             loading="lazy"
             decoding="async"
             className={cn(
-              'bg-foreground/10 max-h-120 w-full object-scale-down lg:max-h-180'
+              'bg-image-backdrop max-h-120 w-full object-scale-down lg:max-h-180'
             )}
           />
           <span className="text-destructive">Failed to read the image.</span>

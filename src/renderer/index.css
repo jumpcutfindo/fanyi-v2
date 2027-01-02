@@ -36,6 +36,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-preview: var(--preview);
+  --color-image-backdrop: var(--image-backdrop);
   --color-overlay: var(--overlay);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);

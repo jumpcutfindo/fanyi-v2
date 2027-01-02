@@ -8,7 +8,7 @@ import { useNavbarStore } from '@renderer/stores/useNavbarStore';
 import { useTabStore } from '@renderer/stores/useTabStore';
 
 const controlButtonClassName =
-  'text-sidebar-foreground/75 hover:bg-foreground/10 hover:text-sidebar-foreground focus-visible:bg-foreground/10 focus-visible:text-sidebar-foreground focus-visible:ring-ring inline-flex h-full w-11 items-center justify-center transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none';
+  'text-sidebar-foreground/75 hover:bg-accent hover:text-sidebar-foreground focus-visible:bg-accent focus-visible:text-sidebar-foreground focus-visible:ring-ring inline-flex h-full w-11 items-center justify-center transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none';
 
 function WindowControls() {
   const [isMaximized, setIsMaximized] = useState(false);

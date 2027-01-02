@@ -26,10 +26,13 @@ exposed by `@theme inline` in
   defined in both `:root` and `.dark`; dark mode does not redefine shared
   primitives. Components use the semantic names, never ramp steps.
 - **Surface roles** are `background`, `card`, `popover`, `muted`, `sidebar`,
-  `preview`, and their paired foreground tokens. Use them to express chrome,
-  panels, workspace canvas, the preview canvas, and floating surfaces instead
-  of falling back to fixed colours. `preview` matches `muted` in light mode
-  and steps darker in dark mode so the screenshot area recedes.
+  `preview`, `image-backdrop`, and their paired foreground tokens. Use them to
+  express chrome, panels, workspace canvas, the preview canvas, image mats, and
+  floating surfaces instead of falling back to fixed colours. `preview` matches
+  `muted` in light mode and steps darker in dark mode so the screenshot area
+  recedes. `image-backdrop` is the neutral matte behind screenshot images: grey
+  in light mode and the active-tab/card surface in dark mode. Do not recreate
+  image mats with foreground opacity utilities.
 - In light mode, chrome, cards, controls, and the dictionaries header share
   `background`/`card`; working areas use the darker `muted` surface, and
   `popover` is reserved for elevated floating layers. Reading panes such as the

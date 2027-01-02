@@ -64,6 +64,7 @@
   --ring: var(--brand-500);
   --highlight-ring: color-mix(in oklab, var(--brand-500) 45%, transparent);
   --preview: #f7f6f4;
+  --image-backdrop: #e8e7e4;
   --overlay: #39393420;
 
   --sidebar: #fdfcfa;
@@ -113,6 +114,7 @@
   --ring: var(--brand-400);
   --highlight-ring: color-mix(in oklab, var(--brand-400) 35%, transparent);
   --preview: #04050a;
+  --image-backdrop: var(--card);
   --overlay: #090a0eb3;
 
   --sidebar: #090a0e;
